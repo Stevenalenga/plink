@@ -81,7 +81,9 @@ NEXT_PUBLIC_API_BASE_URL=http://localhost:3000
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 
+SUPABASE_SERVICE_ROLE_KEY=
 CRON_SECRET=your_secure_random_secret
+API_PORT=4000
 ```
 
 4. **Set up the database**
@@ -102,13 +104,21 @@ Enable pg_cron extension in Supabase:
 - Go to Database → Extensions
 - Search for `pg_cron` and enable it
 
-5. **Start the development server**
+5. **Start the app**
 
 ```bash
 npm run dev
 ```
 
-Visit `http://localhost:3000` 🎉
+Visit `http://localhost:3000`.
+
+The website serves `/api` itself. To run that API as a separate process on port 4000:
+
+```bash
+npm run dev:api
+```
+
+See [Application](./docs/application.md) and [API reference](./docs/api-reference.md).
 
 ---
 
@@ -144,7 +154,7 @@ Visit `http://localhost:3000` 🎉
 
 ### Backend
 - **[Supabase](https://supabase.com/)** - PostgreSQL database & authentication
-- **[Next.js API Routes](https://nextjs.org/docs/app/building-your-application/routing/route-handlers)** - Backend API
+- **[Hono](https://hono.dev/)** - HTTP API in `server/`, also mounted by the Next.js routes in `app/api`
 - **[pg_cron](https://github.com/citusdata/pg_cron)** - Scheduled database jobs
 
 ### DevOps
@@ -172,11 +182,10 @@ MYMAPS/
 │   │   └── following/       # Following list
 │   ├── (marketing)/         # Marketing pages
 │   │   └── landing/         # Landing page
-│   ├── api/                 # API routes
-│   │   ├── locations/       # Location CRUD
-│   │   ├── followers/       # Follow system
-│   │   └── cleanup/         # Auto-deletion
+│   ├── api/                 # Next.js wrappers around server/src/routes
 │   └── layout.tsx           # Root layout
+├── server/                  # Standalone API (npm run dev:api)
+│   └── src/routes/          # Locations, routes, followers, bids, cleanup
 ├── components/
 │   ├── mapscomponents/      # Map-related components
 │   ├── ui/                  # Reusable UI components
@@ -241,48 +250,14 @@ npm run test:expiration
 
 ## 📊 API Documentation
 
-### Locations API
+The website and the standalone server share one API. Locations, routes, followers, bids, and cleanup are documented with methods, bodies, and status codes in the [API reference](./docs/api-reference.md).
 
-#### Create Location
-```typescript
-POST /api/locations
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "name": "My Favorite Cafe",
-  "lat": 40.7128,
-  "lng": -74.0060,
-  "visibility": "public",
-  "url": "https://example.com"
-}
+```http
+GET /api/locations
+Authorization: Bearer <supabase access token>
 ```
 
-#### Get Locations
-```typescript
-GET /api/locations?userId=<uuid>
-Authorization: Bearer <token>
-```
-
-#### Update Location
-```typescript
-PUT /api/locations/<id>
-Authorization: Bearer <token>
-Content-Type: application/json
-
-{
-  "name": "Updated Name",
-  "visibility": "private"
-}
-```
-
-#### Delete Location
-```typescript
-DELETE /api/locations/<id>
-Authorization: Bearer <token>
-```
-
-See [API Reference](./docs/api-reference.md) for complete documentation.
+How the app is structured and how to run both processes is in the [application guide](./docs/application.md).
 
 ---
 
@@ -336,7 +311,9 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) for details on our code of conduc
 
 ## 📝 Documentation
 
-- [📚 Project Overview](./docs/project-overview.md)
+- [📚 Application](./docs/application.md)
+- [📊 API Reference](./docs/api-reference.md)
+- [🔐 Environment Variables](./docs/environment-variables.md)
 - [🏗️ Architecture](./docs/architecture.md)
 - [🔐 Authentication](./docs/authentication.md)
 - [🗄️ Database Schema](./docs/database.md)

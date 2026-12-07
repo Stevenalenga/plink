@@ -11,29 +11,32 @@ import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useUser } from "@/hooks/use-user"
 import { useToast } from "@/hooks/use-toast"
+import { supabase } from "@/lib/supabase"
+import { isSuperAdminEmail } from "@/lib/admin"
 import { MapPin } from "lucide-react"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [isLoading, setIsLoading] = useState(false)
-  const { signIn, isAuthenticated } = useUser()
+  const { signIn, isAuthenticated, user } = useUser()
   const router = useRouter()
   const { toast } = useToast()
 
   // Redirect if already logged in
   useEffect(() => {
     if (isAuthenticated) {
-      router.push("/map")
+      router.push(isSuperAdminEmail(user?.email) ? "/admin" : "/map")
     }
-  }, [isAuthenticated, router])
+  }, [isAuthenticated, user, router])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
     try {
       await signIn(email, password)
-      router.push("/map")
+      const { data } = await supabase.auth.getUser()
+      router.push(isSuperAdminEmail(data.user?.email) ? "/admin" : "/map")
     } catch (error) {
       // Error is handled in the signIn function
     } finally {

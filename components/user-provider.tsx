@@ -28,14 +28,49 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const { toast } = useToast()
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      setUser(session?.user ?? null)
-      setIsLoading(false)
-    })
+    let active = true
 
-    // Listen for auth changes and handle token refresh
+    const validateSession = async () => {
+      const { data: { session: stored } } = await supabase.auth.getSession()
+      if (!active) return
+
+      if (!stored) {
+        setSession(null)
+        setUser(null)
+        setIsLoading(false)
+        return
+      }
+
+      const { data, error } = await supabase.auth.getUser()
+      if (!active) return
+
+      const status = error && "status" in error ? error.status : undefined
+      const rejected = status === 401 || status === 403 || (!error && !data.user)
+      if (rejected) {
+        await supabase.auth.signOut({ scope: "local" })
+        if (!active) return
+        setSession(null)
+        setUser(null)
+        setIsLoading(false)
+        return
+      }
+
+      if (error) {
+        setSession(stored)
+        setUser(stored.user)
+        setIsLoading(false)
+        return
+      }
+
+      const { data: { session: current } } = await supabase.auth.getSession()
+      if (!active) return
+      setSession(current)
+      setUser(data.user)
+      setIsLoading(false)
+    }
+
+    validateSession()
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
@@ -54,8 +89,17 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
       }
     })
 
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        validateSession()
+      }
+    }
+    document.addEventListener("visibilitychange", onVisible)
+
     return () => {
+      active = false
       subscription.unsubscribe()
+      document.removeEventListener("visibilitychange", onVisible)
     }
   }, [])
 

@@ -7,6 +7,7 @@ import { ModeToggle } from "@/components/mode-toggle"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { MapPin, LogIn } from "lucide-react"
 import { useUser } from "@/hooks/use-user"
+import { isSuperAdminEmail } from "@/lib/admin"
 
 export function Header() {
   const pathname = usePathname()
@@ -46,6 +47,16 @@ export function Header() {
           >
             Routes
           </Link>
+          {isSuperAdminEmail(user?.email) ? (
+            <Link
+              href="/admin"
+              className={`text-sm font-medium transition-colors ${
+                pathname.startsWith("/admin") ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Admin
+            </Link>
+          ) : null}
         </nav>
         <div className="flex items-center gap-4">
           <ModeToggle />
