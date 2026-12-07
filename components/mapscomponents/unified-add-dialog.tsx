@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ManualRouteInput } from "./manual-route-input"
 import { useToast } from "@/hooks/use-toast"
 import { supabase } from "@/lib/supabase"
 import { useRouter } from "next/navigation"
@@ -27,7 +26,6 @@ export function UnifiedAddDialog({
   initialLat,
   initialLng,
   onLocationSaved,
-  onRouteCreated
 }: UnifiedAddDialogProps) {
   const [activeTab, setActiveTab] = useState("location")
   
@@ -37,10 +35,7 @@ export function UnifiedAddDialog({
   const [visibility, setVisibility] = useState<"public" | "followers" | "private">("private")
   const [lat, setLat] = useState(initialLat || null)
   const [lng, setLng] = useState(initialLng || null)
-  
-  // Route form state (for manual route)
-  const [showManualInput, setShowManualInput] = useState(false)
-  
+
   const { toast } = useToast()
   const router = useRouter()
 
@@ -108,26 +103,20 @@ export function UnifiedAddDialog({
     }
   }
 
-  const handleRouteCreated = (waypoints: {lat: number, lng: number, name?: string}[]) => {
-    setShowManualInput(false)
-    onRouteCreated?.(waypoints)
-    onOpenChange(false)
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Add Location or Route</DialogTitle>
+          <DialogTitle>Add a location or product</DialogTitle>
           <DialogDescription>
-            Save a location or create a route manually
+            Save a place, or publish a Sellzone ad on the map
           </DialogDescription>
         </DialogHeader>
         
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="location">Location</TabsTrigger>
-            <TabsTrigger value="route">Route</TabsTrigger>
+            <TabsTrigger value="route">Sellzone</TabsTrigger>
           </TabsList>
           
           <TabsContent value="location" className="space-y-4">
@@ -198,10 +187,18 @@ export function UnifiedAddDialog({
           </TabsContent>
           
           <TabsContent value="route" className="space-y-4">
-            <ManualRouteInput
-              onRouteCreated={handleRouteCreated}
-              onClose={() => setShowManualInput(false)}
-            />
+            <p className="text-sm text-muted-foreground">
+              Product ads replace routes. Pin what you are selling for 7 days, add contact links, and let people bid, buy, or exchange.
+            </p>
+            <Button
+              className="w-full"
+              onClick={() => {
+                onOpenChange(false)
+                router.push("/sellzone/new")
+              }}
+            >
+              Create a product ad
+            </Button>
           </TabsContent>
         </Tabs>
       </DialogContent>

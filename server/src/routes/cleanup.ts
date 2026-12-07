@@ -1,5 +1,44 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { errorMessage, json } from '../lib/http'
 import { createServerSupabaseClient } from '../lib/supabase'
+
+async function sendExpiryEmail(to: string, title: string, expiresAt: string) {
+  const apiKey = process.env.EMAIL_API_KEY?.trim()
+  const from = process.env.EMAIL_FROM?.trim()
+  if (!apiKey || !from || !to) return false
+
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to,
+      subject: `A Sellzone ad is expiring: ${title}`,
+      text: `"${title}" leaves the map at ${expiresAt}. Open Sellzone to extend it or finish a bid, buy, or exchange.`,
+    }),
+  })
+  return response.ok
+}
+
+async function processSellzoneExpiry(supabase: SupabaseClient) {
+  const { data, error } = await supabase.rpc('process_sellzone_expiry')
+  if (error) {
+    console.error('Sellzone expiry error:', error.message)
+    return { notified: 0, emailed: 0, error: error.message }
+  }
+
+  const rows = (data || []) as Array<{ user_email: string | null; product_title: string; product_expires_at: string }>
+  let emailed = 0
+  for (const row of rows) {
+    if (!row.user_email) continue
+    const sent = await sendExpiryEmail(row.user_email, row.product_title, row.product_expires_at)
+    if (sent) emailed += 1
+  }
+  return { notified: rows.length, emailed }
+}
 
 function assertCron(request: Request): Response | null {
   const cronSecret = process.env.CRON_SECRET
@@ -30,11 +69,13 @@ export async function handleCleanupPost(request: Request): Promise<Response> {
     }
 
     const deletedCount = data?.length || 0
+    const sellzone = await processSellzoneExpiry(supabase)
     console.log(`Cleanup completed: Deleted ${deletedCount} expired locations`)
 
     return json({
       success: true,
       deleted: deletedCount,
+      sellzone,
       checkedAt: now,
       message: `Deleted ${deletedCount} expired location${deletedCount !== 1 ? 's' : ''}`,
       timestamp: new Date().toISOString(),

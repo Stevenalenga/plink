@@ -185,7 +185,7 @@ MYMAPS/
 │   ├── api/                 # Next.js wrappers around server/src/routes
 │   └── layout.tsx           # Root layout
 ├── server/                  # Standalone API (npm run dev:api)
-│   └── src/routes/          # Locations, routes, followers, bids, cleanup
+│   └── src/routes/          # Locations, Sellzone, routes, followers, bids, cleanup
 ├── components/
 │   ├── mapscomponents/      # Map-related components
 │   ├── ui/                  # Reusable UI components

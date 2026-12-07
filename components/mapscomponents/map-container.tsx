@@ -11,6 +11,7 @@ import { LocationControl } from "./location-control.tsx"
 import { Input } from "@/components/ui/input"
 import SearchMarker, { type SearchMarkerOptions } from "./markers/SearchMarker"
 import SavedLocationMarker from "./markers/SavedLocationMarker"
+import ProductMarker from "./markers/ProductMarker"
 import { LocationDialog } from "./location-dialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { UserSearchComponent } from "@/components/UserSearchComponent"
@@ -150,6 +151,7 @@ export function MapContainer() {
   const mapRef = useRef<HTMLDivElement>(null)
   const [map, setMap] = useState<any | null>(null)
   const [markers, setMarkers] = useState<Location[]>([])
+  const [productPins, setProductPins] = useState<Array<{ id: string; title: string; lat: number; lng: number; expires_at: string }>>([])
   const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null)
   const [visibility, setVisibility] = useState<"public" | "followers" | "private">("private")
   const [locationName, setLocationName] = useState("")
@@ -741,6 +743,22 @@ export function MapContainer() {
     }
   }, [map, searchParams, createTempMarker, displayRoute])
 
+  const loadProducts = useCallback(async () => {
+    if (!map) return
+    const { data } = await supabase.auth.getSession()
+    const token = data.session?.access_token
+    const response = await fetch("/api/products", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+    if (!response.ok) return
+    const products = await response.json()
+    setProductPins(Array.isArray(products) ? products : [])
+  }, [map])
+
+  useEffect(() => {
+    loadProducts()
+  }, [loadProducts, user])
+
   // Load locations when map is ready and user is authenticated
   useEffect(() => {
     if (map && user) {
@@ -1138,7 +1156,7 @@ export function MapContainer() {
         {isAuthenticated && (
         <div className="pointer-events-auto">
           <button
-            aria-label="Add location or route"
+            aria-label="Add a location or product"
             onClick={() => setIsUnifiedDialogOpen(true)}
             className="
               h-12 w-12 rounded-full shadow-lg
@@ -1149,7 +1167,7 @@ export function MapContainer() {
               transition-colors
             "
             style={{ lineHeight: 0 }}
-            title="Add Location or Route"
+            title="Add a location or product"
           >
             <span className="select-none" aria-hidden="true">
               +
@@ -1190,6 +1208,17 @@ export function MapContainer() {
       />
 
       {/* Render saved location markers using SavedLocationMarker */}
+      {productPins.filter((product) => new Date(product.expires_at).getTime() > Date.now()).map((product) => (
+        <ProductMarker
+          key={product.id}
+          map={map}
+          position={{ lat: product.lat, lng: product.lng }}
+          title={product.title}
+          expiresAt={product.expires_at}
+          onClick={() => router.push(`/sellzone/${product.id}`)}
+        />
+      ))}
+
       {markers.map((location) => (
         <SavedLocationMarker
           key={location.id}
@@ -1393,6 +1422,9 @@ export function MapContainer() {
             map.setZoom(15)
           }
           setSearchMarkerPosition((prev) => ({ lat: prev?.lat ?? baseLat ?? 0, lng: v }))
+        }}
+        onProductPublished={() => {
+          loadProducts()
         }}
         onCancel={() => {
           // Ensure dialog closes and inputs reset so it does not persist on page load
@@ -1647,7 +1679,7 @@ export function MapContainer() {
       
       {/* My Bids Panel */}
       {showMyBidsPanel && (
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 w-96 max-h-[80vh] overflow-y-auto">
+        <div className="absolute top-1/2 left-1/2 z-40 max-h-[80vh] w-[min(42rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto">
           <div className="bg-background rounded-lg shadow-xl border border-border">
             <div className="p-4 border-b flex justify-end items-center">
               <button

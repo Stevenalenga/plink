@@ -1,13 +1,91 @@
 "use client"
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
+import { Check, Pencil } from "lucide-react"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FollowerSelector } from "@/components/FollowerSelector"
+import { api } from "@/lib/api"
+
+function CoordinateFields({
+  lat,
+  lng,
+  setLat,
+  setLng,
+  editing,
+  onToggle,
+}: {
+  lat?: number | null
+  lng?: number | null
+  setLat?: (v: number | null) => void
+  setLng?: (v: number | null) => void
+  editing: boolean
+  onToggle: () => void
+}) {
+  const format = (value?: number | null) => (typeof value === "number" ? value.toFixed(5) : "—")
+  const change = (raw: string, setValue?: (v: number | null) => void) => {
+    const trimmed = raw.trim()
+    const num = trimmed === "" ? null : Number(trimmed)
+    setValue?.(num !== null && Number.isFinite(num) ? num : null)
+  }
+
+  return (
+    <div className="rounded-md border border-border p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          {editing ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="latitude">Latitude</Label>
+                <Input
+                  id="latitude"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  value={lat ?? ""}
+                  onChange={(event) => change(event.target.value, setLat)}
+                  className="bg-background text-foreground border-border"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="longitude">Longitude</Label>
+                <Input
+                  id="longitude"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  value={lng ?? ""}
+                  onChange={(event) => change(event.target.value, setLng)}
+                  className="bg-background text-foreground border-border"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1 text-sm">
+              <p><span className="text-muted-foreground">Latitude </span>{format(lat)}</p>
+              <p><span className="text-muted-foreground">Longitude </span>{format(lng)}</p>
+            </div>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={editing ? "Done editing coordinates" : "Edit coordinates"}
+          onClick={onToggle}
+        >
+          {editing ? <Check className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 export function LocationDialog({
   open,
@@ -19,6 +97,7 @@ export function LocationDialog({
   setVisibility,
   onCancel,
   onSave,
+  onProductPublished,
   lat,
   lng,
   setLat,
@@ -33,6 +112,7 @@ export function LocationDialog({
   setVisibility: (v: "public" | "followers" | "private") => void
   onCancel: () => void
   onSave: (validatedUrl: string | null, expiresAt?: string | null, selectedFollowers?: string[], acceptsBids?: boolean) => void
+  onProductPublished?: () => void
   lat?: number | null
   lng?: number | null
   setLat?: (v: number | null) => void
@@ -44,7 +124,20 @@ export function LocationDialog({
   const [useSelectiveSharing, setUseSelectiveSharing] = useState(false)
   const [selectedFollowers, setSelectedFollowers] = useState<string[]>([])
   const [acceptsBids, setAcceptsBids] = useState(false)
+  const [tab, setTab] = useState("location")
+  const [productTitle, setProductTitle] = useState("")
+  const [productDescription, setProductDescription] = useState("")
+  const [productPrice, setProductPrice] = useState("")
+  const [productVisibility, setProductVisibility] = useState<"public" | "followers">("public")
+  const [contactLabel, setContactLabel] = useState("WhatsApp")
+  const [contactUrl, setContactUrl] = useState("")
+  const [acceptsBuy, setAcceptsBuy] = useState(true)
+  const [acceptsExchange, setAcceptsExchange] = useState(true)
+  const [productFiles, setProductFiles] = useState<FileList | null>(null)
+  const [publishing, setPublishing] = useState(false)
+  const [editingCoordinates, setEditingCoordinates] = useState(false)
   const { toast } = useToast()
+  const router = useRouter()
 
   const handleSave = () => {
     if (!locationName.trim()) {
@@ -96,6 +189,78 @@ export function LocationDialog({
     onSave(validatedUrl || null, expiresAt, followersToShare, acceptsBids)
   }
 
+  useEffect(() => {
+    if (open) return
+    setTab("location")
+    setProductTitle("")
+    setProductDescription("")
+    setProductPrice("")
+    setProductVisibility("public")
+    setContactLabel("WhatsApp")
+    setContactUrl("")
+    setAcceptsBuy(true)
+    setAcceptsExchange(true)
+    setProductFiles(null)
+    setPublishing(false)
+    setEditingCoordinates(false)
+  }, [open])
+
+  const handlePublish = async () => {
+    if (!productTitle.trim() || !productDescription.trim()) {
+      toast({ title: "Title and description are required", variant: "destructive" })
+      return
+    }
+    if (typeof lat !== "number" || typeof lng !== "number") {
+      toast({ title: "Click the map to choose a pin", variant: "destructive" })
+      return
+    }
+    const link = contactUrl.trim()
+    if (!/^(https?:\/\/|mailto:|tel:)/i.test(link)) {
+      toast({ title: "Contact link must start with http, mailto, or tel", variant: "destructive" })
+      return
+    }
+
+    setPublishing(true)
+    try {
+      const product = await api("/api/products", {
+        method: "POST",
+        body: JSON.stringify({
+          title: productTitle.trim(),
+          description: productDescription.trim(),
+          price: productPrice === "" ? null : Number(productPrice),
+          lat,
+          lng,
+          visibility: productVisibility,
+          accepts_bids: acceptsBids,
+          accepts_buy: acceptsBuy,
+          accepts_exchange: acceptsExchange,
+          contact_links: [{ label: contactLabel.trim() || "Contact", url: link }],
+        }),
+      })
+
+      const selected = Array.from(productFiles || []).slice(0, 5)
+      for (const file of selected) {
+        const form = new FormData()
+        form.set("file", file)
+        await api(`/api/products/${product.id}/images`, { method: "POST", body: form })
+      }
+
+      toast({ title: "Product published", description: "It stays on the map for 7 days." })
+      onProductPublished?.()
+      onCancel()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not publish the product"
+      if (message === "Unauthorized") {
+        toast({ title: "Login required", description: "Sign in to publish a product.", variant: "destructive" })
+        router.push("/login")
+        return
+      }
+      toast({ title: "Could not publish", description: message, variant: "destructive" })
+    } finally {
+      setPublishing(false)
+    }
+  }
+
   // Sync local URL state when parent URL changes
   useEffect(() => {
     if (locationUrl !== undefined) {
@@ -129,17 +294,24 @@ export function LocationDialog({
       }}
     >
       <DialogContent 
-        className="sm:max-w-md max-h-[90vh] bg-background text-foreground border border-border p-4 w-[90vw] md:w-auto shadow-xl pointer-events-auto"
+        className="sm:max-w-lg max-h-[90vh] bg-background text-foreground border border-border p-4 w-[90vw] md:w-auto shadow-xl pointer-events-auto"
         onInteractOutside={(e) => {
           // Prevent closing when clicking outside the dialog
           e.preventDefault()
         }}
       >
         <DialogHeader className="pb-2">
-          <DialogTitle className="text-foreground">Add Location by Coordinates</DialogTitle>
+          <DialogTitle className="text-foreground">Save this pin</DialogTitle>
         </DialogHeader>
-        
-        <div className="max-h-[calc(90vh-180px)] overflow-y-auto pr-2">
+
+        <Tabs value={tab} onValueChange={setTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-2">
+            <TabsTrigger value="location">Location</TabsTrigger>
+            <TabsTrigger value="sellzone">Sellzone</TabsTrigger>
+          </TabsList>
+
+        <div className="max-h-[calc(90vh-220px)] overflow-y-auto pr-2">
+          <TabsContent value="location" className="mt-3">
           <div className="flex flex-col gap-3 py-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="name" className="text-foreground">
@@ -173,47 +345,14 @@ export function LocationDialog({
               />
             </div>
 
-            {/* Coordinates Section */}
-            <div className="flex flex-col gap-3 pt-1">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="latitude" className="flex justify-between text-foreground">
-                  <span>Latitude</span>
-                </Label>
-                <Input
-                  id="latitude"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  placeholder="Enter latitude (e.g., 40.7128)"
-                  value={lat ?? ""}
-                  onChange={(e) => {
-                    const v = e.target.value.trim()
-                    const num = v === "" ? null : Number(v)
-                    if (setLat) setLat(Number.isFinite(num as number) ? (num as number) : null)
-                  }}
-                  className="bg-background text-foreground placeholder:text-muted-foreground border-border"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="longitude" className="flex justify-between text-foreground">
-                  <span>Longitude</span>
-                </Label>
-                <Input
-                  id="longitude"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  placeholder="Enter longitude (e.g., -74.0060)"
-                  value={lng ?? ""}
-                  onChange={(e) => {
-                    const v = e.target.value.trim()
-                    const num = v === "" ? null : Number(v)
-                    if (setLng) setLng(Number.isFinite(num as number) ? (num as number) : null)
-                  }}
-                  className="bg-background text-foreground placeholder:text-muted-foreground border-border"
-                />
-              </div>
-            </div>
+            <CoordinateFields
+              lat={lat}
+              lng={lng}
+              setLat={setLat}
+              setLng={setLng}
+              editing={editingCoordinates}
+              onToggle={() => setEditingCoordinates((value) => !value)}
+            />
 
               <div className="flex flex-col gap-1.5 pt-1">
               <Label htmlFor="visibility" className="text-foreground">
@@ -394,7 +533,81 @@ export function LocationDialog({
               </div>
             </div>
           </div>
+          </TabsContent>
+
+          <TabsContent value="sellzone" className="mt-3">
+            <div className="flex flex-col gap-3 py-2">
+              <p className="text-xs text-muted-foreground">
+                Publish what you are selling at this pin. The ad stays on the map for 7 days.
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-title">Title</Label>
+                <Input id="product-title" value={productTitle} onChange={(event) => setProductTitle(event.target.value)} placeholder="What are you selling?" />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-description">Description</Label>
+                <textarea
+                  id="product-description"
+                  value={productDescription}
+                  onChange={(event) => setProductDescription(event.target.value)}
+                  placeholder="Condition, price details, when you can meet"
+                  className="min-h-24 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-price">Price (optional)</Label>
+                <Input id="product-price" type="number" min="0" step="0.01" value={productPrice} onChange={(event) => setProductPrice(event.target.value)} />
+              </div>
+              <CoordinateFields
+                lat={lat}
+                lng={lng}
+                setLat={setLat}
+                setLng={setLng}
+                editing={editingCoordinates}
+                onToggle={() => setEditingCoordinates((value) => !value)}
+              />
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-visibility">Who can view</Label>
+                <Select value={productVisibility} onValueChange={(value: "public" | "followers") => setProductVisibility(value)}>
+                  <SelectTrigger id="product-visibility"><SelectValue /></SelectTrigger>
+                  <SelectContent position="popper" className="z-[2147483647]">
+                    <SelectItem value="public">Public</SelectItem>
+                    <SelectItem value="followers">Followers</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="contact-label">Contact label</Label>
+                  <Input id="contact-label" value={contactLabel} onChange={(event) => setContactLabel(event.target.value)} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="contact-url">Contact link</Label>
+                  <Input id="contact-url" placeholder="https://, mailto:, or tel:" value={contactUrl} onChange={(event) => setContactUrl(event.target.value)} />
+                </div>
+              </div>
+              <div className="flex flex-col gap-2 rounded-lg border p-3">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="product-bids">Bids</Label>
+                  <Switch id="product-bids" checked={acceptsBids} onCheckedChange={setAcceptsBids} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="product-buy">Buy</Label>
+                  <Switch id="product-buy" checked={acceptsBuy} onCheckedChange={setAcceptsBuy} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="product-exchange">Exchange</Label>
+                  <Switch id="product-exchange" checked={acceptsExchange} onCheckedChange={setAcceptsExchange} />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-images">Images (up to 5)</Label>
+                <Input id="product-images" type="file" accept="image/*" multiple onChange={(event) => setProductFiles(event.target.files)} />
+              </div>
+            </div>
+          </TabsContent>
         </div>
+        </Tabs>
         
         <DialogFooter className="mt-4 flex justify-end gap-2 border-t pt-4">
           <Button
@@ -405,14 +618,24 @@ export function LocationDialog({
           >
             Cancel
           </Button>
-          <Button 
-            onClick={handleSave} 
-            aria-label="Save Location" 
-            className="text-foreground"
-            disabled={!locationName.trim()}
-          >
-            Save Location
-          </Button>
+          {tab === "sellzone" ? (
+            <Button
+              onClick={handlePublish}
+              aria-label="Publish product"
+              disabled={publishing || !productTitle.trim() || !productDescription.trim() || !contactUrl.trim()}
+            >
+              {publishing ? "Publishing..." : "Publish for 7 days"}
+            </Button>
+          ) : (
+            <Button 
+              onClick={handleSave} 
+              aria-label="Save Location" 
+              className="text-foreground"
+              disabled={!locationName.trim()}
+            >
+              Save Location
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

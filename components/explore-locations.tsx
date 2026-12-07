@@ -1,159 +1,191 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Input } from "@/components/ui/input"
-import { MapPin, Heart, Share2, Search } from "lucide-react"
+import { api } from "@/lib/api"
+import { MapPin, Search } from "lucide-react"
+
+type Person = { name?: string | null; avatar_url?: string | null }
+type Product = {
+  id: string
+  title: string
+  description: string
+  price: number | null
+  currency: string
+  lat: number
+  lng: number
+  visibility: string
+  expires_at: string
+  users?: Person | null
+  product_images?: Array<{ url?: string }>
+}
+type Location = {
+  id: string
+  name: string
+  lat: number
+  lng: number
+  visibility: string
+  url?: string | null
+  created_at?: string
+  users?: Person | null
+}
+
+function hoursLeft(expiresAt: string) {
+  return (new Date(expiresAt).getTime() - Date.now()) / (60 * 60 * 1000)
+}
+
+function matches(query: string, parts: Array<string | null | undefined>) {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return true
+  return parts.some((part) => (part || "").toLowerCase().includes(needle))
+}
 
 export function ExploreLocations() {
-  const [activeTab, setActiveTab] = useState("popular")
+  const [products, setProducts] = useState<Product[]>([])
+  const [locations, setLocations] = useState<Location[]>([])
+  const [productError, setProductError] = useState("")
+  const [locationError, setLocationError] = useState("")
+  const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
 
-  // Mock data
-  const locations = [
-    {
-      id: "1",
-      title: "Empire State Building",
-      description: "Iconic skyscraper in Midtown Manhattan",
-      address: "20 W 34th St, New York, NY 10001",
-      author: {
-        name: "John Doe",
-        avatar: null,
-      },
-      likes: 245,
-      isPublic: true,
-    },
-    {
-      id: "2",
-      title: "Central Park",
-      description: "Urban park in Manhattan",
-      address: "New York, NY",
-      author: {
-        name: "Jane Smith",
-        avatar: null,
-      },
-      likes: 189,
-      isPublic: true,
-    },
-    {
-      id: "3",
-      title: "Brooklyn Bridge",
-      description: "Historic bridge connecting Manhattan and Brooklyn",
-      address: "Brooklyn Bridge, New York, NY 10038",
-      author: {
-        name: "Mike Johnson",
-        avatar: null,
-      },
-      likes: 132,
-      isPublic: true,
-    },
-    {
-      id: "4",
-      title: "Times Square",
-      description: "Major commercial intersection and tourist destination",
-      address: "Manhattan, NY 10036",
-      author: {
-        name: "Sarah Williams",
-        avatar: null,
-      },
-      likes: 98,
-      isPublic: true,
-    },
-  ]
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      api("/api/products").then(
+        (data) => {
+          if (active) setProducts(Array.isArray(data) ? data : [])
+        },
+        (error: Error) => {
+          if (active) setProductError(error.message)
+        }
+      ),
+      api("/api/locations").then(
+        (data) => {
+          if (active) {
+            const rows = Array.isArray(data) ? data : []
+            setLocations(rows.filter((location: Location) => location.visibility === "public"))
+          }
+        },
+        (error: Error) => {
+          if (active) setLocationError(error.message)
+        }
+      ),
+    ]).finally(() => {
+      if (active) setLoading(false)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
-  const filteredLocations = locations.filter(
-    (location) =>
-      location.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      location.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      location.address.toLowerCase().includes(searchQuery.toLowerCase()),
+  const visibleProducts = products.filter((product) =>
+    matches(searchQuery, [product.title, product.description, product.users?.name, product.currency])
+  )
+  const visibleLocations = locations.filter((location) =>
+    matches(searchQuery, [location.name, location.users?.name, location.url])
   )
 
   return (
-    <div>
-      <div className="mb-6">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search locations..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
-        </div>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold">Explore</h1>
+        <p className="mt-2 text-muted-foreground">
+          Browse live Sellzone ads and public places. Ads stay on the map for 7 days, and the pin turns red in the last 24 hours.
+        </p>
       </div>
 
-      <Tabs defaultValue="popular" onValueChange={setActiveTab}>
-        <TabsList className="mb-6">
-          <TabsTrigger value="popular">Popular</TabsTrigger>
-          <TabsTrigger value="recent">Recent</TabsTrigger>
-          <TabsTrigger value="nearby">Nearby</TabsTrigger>
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          placeholder="Search ads and places..."
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          className="pl-10"
+        />
+      </div>
+
+      <Tabs defaultValue="sellzone">
+        <TabsList className="mb-6 h-auto p-1.5">
+          <TabsTrigger value="sellzone" className="px-5 py-2.5">
+            Sellzone ({visibleProducts.length})
+          </TabsTrigger>
+          <TabsTrigger value="locations" className="px-5 py-2.5">
+            Locations ({visibleLocations.length})
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="popular" className="space-y-6">
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredLocations.map((location) => (
-              <LocationCard key={location.id} location={location} />
-            ))}
+        <TabsContent value="sellzone">
+          {loading ? <p className="text-sm text-muted-foreground">Loading ads...</p> : null}
+          {productError ? <p className="text-sm text-destructive">{productError}</p> : null}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {visibleProducts.map((product) => {
+              const endingSoon = hoursLeft(product.expires_at) <= 24
+              const image = product.product_images?.[0]?.url
+              return (
+                <Card key={product.id} className="overflow-hidden">
+                  {image ? <img src={image} alt="" className="h-40 w-full object-cover" /> : null}
+                  <CardHeader>
+                    <CardTitle className="text-xl">{product.title}</CardTitle>
+                    <CardDescription>
+                      {product.price != null ? `${product.currency} ${product.price}` : "Price on request"} · {product.users?.name || "Seller"}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <p className="line-clamp-3 text-sm text-muted-foreground">{product.description}</p>
+                    <p className={endingSoon ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
+                      {endingSoon ? "Ending within 24 hours" : `Until ${new Date(product.expires_at).toLocaleString()}`}
+                    </p>
+                    <div className="flex gap-2">
+                      <Button size="sm" asChild>
+                        <Link href={`/sellzone/${product.id}`}>View ad</Link>
+                      </Button>
+                      <Button size="sm" variant="outline" asChild>
+                        <Link href={`/map?lat=${product.lat}&lng=${product.lng}`}>Open on map</Link>
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
           </div>
+          {!loading && !productError && visibleProducts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No active Sellzone ads yet.</p>
+          ) : null}
         </TabsContent>
 
-        <TabsContent value="recent" className="space-y-6">
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredLocations.slice(1, 3).map((location) => (
-              <LocationCard key={location.id} location={location} />
+        <TabsContent value="locations">
+          {loading ? <p className="text-sm text-muted-foreground">Loading places...</p> : null}
+          {locationError ? <p className="text-sm text-destructive">{locationError}</p> : null}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {visibleLocations.map((location) => (
+              <Card key={location.id}>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-xl">
+                    <MapPin className="h-4 w-4 text-muted-foreground" />
+                    {location.name}
+                  </CardTitle>
+                  <CardDescription>{location.users?.name || "Saved place"} · public</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    {location.lat.toFixed(5)}, {location.lng.toFixed(5)}
+                  </p>
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href={`/map?lat=${location.lat}&lng=${location.lng}`}>Open on map</Link>
+                  </Button>
+                </CardContent>
+              </Card>
             ))}
           </div>
-        </TabsContent>
-
-        <TabsContent value="nearby" className="space-y-6">
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {filteredLocations.slice(2).map((location) => (
-              <LocationCard key={location.id} location={location} />
-            ))}
-          </div>
+          {!loading && !locationError && visibleLocations.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No public locations yet.</p>
+          ) : null}
         </TabsContent>
       </Tabs>
     </div>
-  )
-}
-
-function LocationCard({ location }) {
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <div className="flex justify-between items-start">
-          <div>
-            <CardTitle className="text-xl">{location.title}</CardTitle>
-            <CardDescription>{location.description}</CardDescription>
-          </div>
-          <Avatar className="h-8 w-8">
-            <AvatarImage src={location.author.avatar || "/placeholder.svg"} />
-            <AvatarFallback>{location.author.name.charAt(0)}</AvatarFallback>
-          </Avatar>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="h-32 bg-muted rounded-md flex items-center justify-center mb-4">
-          <MapPin className="h-8 w-8 text-muted-foreground" />
-        </div>
-        <div className="text-sm text-muted-foreground">{location.address}</div>
-      </CardContent>
-      <CardFooter className="flex justify-between">
-        <Button variant="ghost" size="sm">
-          <Heart className="h-4 w-4 mr-1" />
-          {location.likes}
-        </Button>
-        <Button variant="ghost" size="sm">
-          <Share2 className="h-4 w-4 mr-1" />
-          Share
-        </Button>
-        <Button variant="outline" size="sm">
-          Save
-        </Button>
-      </CardFooter>
-    </Card>
   )
 }

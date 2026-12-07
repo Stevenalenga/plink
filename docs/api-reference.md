@@ -310,12 +310,13 @@ Anything else is `401`. If `CRON_SECRET` is empty, the check is skipped.
 }
 ```
 
-`POST` deletes locations whose `expires_at` is in the past and returns:
+`POST` deletes locations whose `expires_at` is in the past, then runs Sellzone expiry. The response includes `sellzone` with `notified` and `emailed` counts. Email is sent only when `EMAIL_API_KEY` and `EMAIL_FROM` are both set. The response looks like:
 
 ```json
 {
   "success": true,
   "deleted": 2,
+  "sellzone": { "notified": 0, "emailed": 0 },
   "checkedAt": "2026-12-07T10:00:00.000Z",
   "message": "Deleted 2 expired locations",
   "timestamp": "2026-12-07T10:00:00.000Z"
@@ -323,6 +324,48 @@ Anything else is `401`. If `CRON_SECRET` is empty, the check is skipped.
 ```
 
 Vercel cron in `vercel.json` calls this path on the Next.js app every hour. That deployment needs the same `CRON_SECRET`.
+
+## Sellzone
+
+Product ads replace the routes screens. Route endpoints above remain. Ads last 7 days. Public lists and the map omit expired ads. The owner, a bidder, or an offer sender can still open an expired ad and accept a pending response.
+
+`GET /api/products` — public. Active ads the viewer may see.
+
+`GET /api/products?scope=mine` — authenticated. The caller's ads, including expired ones.
+
+`POST /api/products` — authenticated. Body: `title`, `description`, `lat`, `lng`, `visibility` (`public` or `followers`), `contact_links` (`[{ "label", "url" }]`), optional `price`, and `accepts_bids`, `accepts_buy`, `accepts_exchange`. `expires_at` is set 7 days ahead.
+
+`GET /api/products/:id` — product, images, the viewer's own bids and offers, and arrangements they belong to. The owner sees every bid and offer.
+
+`POST /api/products/:id/images` — authenticated owner, multipart field `file`. At most 5 images, 5MB each.
+
+`DELETE /api/products/:id/images?imageId=` — authenticated owner.
+
+`POST /api/products/:id/recreate` — authenticated owner. Copies the ad into a new 7-day listing.
+
+`GET /api/products/extensions` — `{ "week": false, "month": false, "year": false }`. A period is true only when `PAYSTACK_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and that period's price are set.
+
+`POST /api/products/:id/extend` — authenticated owner. Body `{ "period": "week" | "month" | "year" }`. Returns Paystack `authorization_url`. `503` until payments are configured.
+
+`POST /api/products/:id/bids` — `{ "amount", "message" }` while the ad is active and accepts bids.
+
+`PATCH /api/products/:id/bids/:bidId` — owner. `{ "status": "accepted" | "rejected" }`. Accept opens an arrangement.
+
+`POST /api/products/:id/offers` — `{ "type": "buy" | "exchange", "amount", "offered_item", "message" }`.
+
+`PATCH /api/products/:id/offers/:offerId` — owner accept or reject. Accept opens an arrangement.
+
+`GET /api/arrangements/:id` — the two participants. Includes messages.
+
+`PATCH /api/arrangements/:id` — `{ "meetup_mode": "pinned" | "other", "note", "lat", "lng" }`.
+
+`POST /api/arrangements/:id/messages` — `{ "body" }`.
+
+`GET /api/notifications` — authenticated. `{ "notifications", "unread" }`.
+
+`PATCH /api/notifications/:id` — marks one notification read.
+
+`POST /api/paystack/webhook` — raw body signed with `x-paystack-signature` (HMAC SHA512 of the body using `PAYSTACK_SECRET_KEY`). `charge.success` extends the ad. Requires the service role key.
 
 ## Status codes
 

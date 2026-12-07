@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { MapPin, LogIn } from "lucide-react"
 import { useUser } from "@/hooks/use-user"
 import { isSuperAdminEmail } from "@/lib/admin"
+import { NotificationBell } from "@/components/notification-bell"
 
 export function Header() {
   const pathname = usePathname()
@@ -40,12 +41,12 @@ export function Header() {
             Explore
           </Link>
           <Link
-            href="/routes"
+            href="/sellzone"
             className={`text-sm font-medium transition-colors ${
-              pathname === "/routes" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+              pathname.startsWith("/sellzone") ? "text-foreground" : "text-muted-foreground hover:text-foreground"
             }`}
           >
-            Routes
+            Sellzone
           </Link>
           {isSuperAdminEmail(user?.email) ? (
             <Link
@@ -59,6 +60,7 @@ export function Header() {
           ) : null}
         </nav>
         <div className="flex items-center gap-4">
+          <NotificationBell />
           <ModeToggle />
           {!isLoading && (
             <>

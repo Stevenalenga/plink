@@ -323,18 +323,22 @@ export function MyBidsPanel() {
         </CardHeader>
         <CardContent>
           <Tabs defaultValue="pending" className="w-full">
-            <TabsList className="grid w-full grid-cols-4 gap-2">
-              <TabsTrigger value="pending">
-                Pending ({pendingBids.length})
+            <TabsList className="grid h-auto w-full grid-cols-2 gap-2 bg-muted p-2 sm:grid-cols-4">
+              <TabsTrigger value="pending" className="h-auto flex-col gap-0.5 whitespace-normal px-4 py-3">
+                <span>Pending</span>
+                <span className="text-xs tabular-nums">{pendingBids.length}</span>
               </TabsTrigger>
-              <TabsTrigger value="accepted">
-                Accepted ({acceptedBids.length})
+              <TabsTrigger value="accepted" className="h-auto flex-col gap-0.5 whitespace-normal px-4 py-3">
+                <span>Accepted</span>
+                <span className="text-xs tabular-nums">{acceptedBids.length}</span>
               </TabsTrigger>
-              <TabsTrigger value="rejected">
-                Rejected ({rejectedBids.length})
+              <TabsTrigger value="rejected" className="h-auto flex-col gap-0.5 whitespace-normal px-4 py-3">
+                <span>Rejected</span>
+                <span className="text-xs tabular-nums">{rejectedBids.length}</span>
               </TabsTrigger>
-              <TabsTrigger value="expired">
-                Expired ({expiredBids.length})
+              <TabsTrigger value="expired" className="h-auto flex-col gap-0.5 whitespace-normal px-4 py-3">
+                <span>Expired</span>
+                <span className="text-xs tabular-nums">{expiredBids.length}</span>
               </TabsTrigger>
             </TabsList>
 

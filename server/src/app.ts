@@ -1,6 +1,27 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { handleAdminUserDelete, handleAdminUserPatch, handleAdminUserRevoke, handleAdminUsersGet } from './routes/admin-users'
+import { handleNotificationPatch, handleNotificationsGet } from './routes/notifications'
+import { handlePaystackWebhook } from './routes/paystack'
+import {
+  handleArrangementGet,
+  handleArrangementMessagePost,
+  handleArrangementPatch,
+  handleProductBidPatch,
+  handleProductBidPost,
+  handleProductOfferPatch,
+  handleProductOfferPost,
+} from './routes/product-offers'
+import {
+  handleProductExtend,
+  handleProductExtensions,
+  handleProductGet,
+  handleProductImageDelete,
+  handleProductImagePost,
+  handleProductRecreate,
+  handleProductsGet,
+  handleProductsPost,
+} from './routes/products'
 import { handleBidDelete, handleBidPatch, handleBidsPost, handleLocationBidsGet, handleMyBidsGet } from './routes/bids'
 import { handleCleanupGet, handleCleanupPost } from './routes/cleanup'
 import { handleFollowerUserDelete, handleFollowerUserGet, handleFollowersGet, handleFollowersPost } from './routes/followers'
@@ -21,6 +42,30 @@ app.get('/api/admin/users', (c) => handleAdminUsersGet(c.req.raw))
 app.patch('/api/admin/users/:id', (c) => handleAdminUserPatch(c.req.raw, c.req.param('id')))
 app.delete('/api/admin/users/:id', (c) => handleAdminUserDelete(c.req.raw, c.req.param('id')))
 app.post('/api/admin/users/:id/revoke', (c) => handleAdminUserRevoke(c.req.raw, c.req.param('id')))
+
+app.get('/api/products', (c) => handleProductsGet(c.req.raw))
+app.post('/api/products', (c) => handleProductsPost(c.req.raw))
+app.get('/api/products/extensions', () => handleProductExtensions())
+app.get('/api/products/:id', (c) => handleProductGet(c.req.raw, c.req.param('id')))
+app.post('/api/products/:id/images', (c) => handleProductImagePost(c.req.raw, c.req.param('id')))
+app.delete('/api/products/:id/images', (c) => handleProductImageDelete(c.req.raw, c.req.param('id')))
+app.post('/api/products/:id/recreate', (c) => handleProductRecreate(c.req.raw, c.req.param('id')))
+app.post('/api/products/:id/extend', (c) => handleProductExtend(c.req.raw, c.req.param('id')))
+app.post('/api/products/:id/bids', (c) => handleProductBidPost(c.req.raw, c.req.param('id')))
+app.patch('/api/products/:id/bids/:bidId', (c) => handleProductBidPatch(c.req.raw, c.req.param('id'), c.req.param('bidId')))
+app.post('/api/products/:id/offers', (c) => handleProductOfferPost(c.req.raw, c.req.param('id')))
+app.patch('/api/products/:id/offers/:offerId', (c) => handleProductOfferPatch(c.req.raw, c.req.param('id'), c.req.param('offerId')))
+
+app.get('/api/arrangements/:id', (c) => handleArrangementGet(c.req.raw, c.req.param('id')))
+app.patch('/api/arrangements/:id', (c) => handleArrangementPatch(c.req.raw, c.req.param('id')))
+app.post('/api/arrangements/:id/messages', (c) => handleArrangementMessagePost(c.req.raw, c.req.param('id')))
+
+app.get('/api/notifications', (c) => handleNotificationsGet(c.req.raw))
+app.patch('/api/notifications/:id', (c) => handleNotificationPatch(c.req.raw, c.req.param('id')))
+app.post('/api/paystack/webhook', async (c) => {
+  const raw = await c.req.text()
+  return handlePaystackWebhook(raw, c.req.header('x-paystack-signature') || null)
+})
 
 app.get('/api/locations', (c) => handleLocationsGet(c.req.raw))
 app.post('/api/locations', (c) => handleLocationsPost(c.req.raw))
