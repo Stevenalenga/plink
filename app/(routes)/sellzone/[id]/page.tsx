@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { api } from "@/lib/api"
 import { useUser } from "@/hooks/use-user"
+import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -40,7 +41,8 @@ type Product = {
 export default function ProductPage() {
   const params = useParams<{ id: string }>()
   const router = useRouter()
-  const { user } = useUser()
+  const { user, isLoading } = useUser()
+  const { toast } = useToast()
   const [product, setProduct] = useState<Product | null>(null)
   const [error, setError] = useState("")
   const [amount, setAmount] = useState("")
@@ -74,28 +76,47 @@ export default function ProductPage() {
   const isOwner = user?.id === product.user_id
   const hoursLeft = (new Date(product.expires_at).getTime() - Date.now()) / (60 * 60 * 1000)
 
+  const report = (err: unknown, fallback: string) => {
+    const message = err instanceof Error && err.message ? err.message : fallback
+    setError(message)
+    toast({ title: "Not saved", description: message, variant: "destructive" })
+  }
+
   const sendBid = async () => {
+    if (!user) {
+      report(new Error("Sign in to respond to this ad."), "Sign in to respond to this ad.")
+      return
+    }
     setError("")
     try {
       await api(`/api/products/${product.id}/bids`, { method: "POST", body: JSON.stringify({ amount: Number(amount), message: note }) })
       setAmount("")
       setNote("")
+      toast({ title: "Bid saved", description: "The seller can see your bid." })
       load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Bid failed")
+      report(err, "The bid could not be saved.")
     }
   }
 
   const sendOffer = async (type: "buy" | "exchange") => {
+    if (!user) {
+      report(new Error("Sign in to respond to this ad."), "Sign in to respond to this ad.")
+      return
+    }
     setError("")
     try {
       await api(`/api/products/${product.id}/offers`, {
         method: "POST",
         body: JSON.stringify({ type, amount: type === "buy" ? Number(amount) : undefined, offered_item: offeredItem, message: note }),
       })
+      toast({
+        title: type === "buy" ? "Buy request saved" : "Exchange request saved",
+        description: "The seller can see your request.",
+      })
       load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Request failed")
+      report(err, "The request could not be saved.")
     }
   }
 
@@ -103,17 +124,27 @@ export default function ProductPage() {
     setError("")
     try {
       await api(`/api/products/${product.id}/${kind}/${id}`, { method: "PATCH", body: JSON.stringify({ status }) })
+      toast({
+        title: status === "accepted" ? "Response accepted" : "Response declined",
+        description: status === "accepted" ? "A private meetup is now open." : "The other person can see your decision.",
+      })
       load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update")
+      report(err, "The response could not be updated.")
     }
   }
 
   const sendMessage = async () => {
     if (!thread) return
-    await api(`/api/arrangements/${thread.arrangement.id}/messages`, { method: "POST", body: JSON.stringify({ body: message }) })
-    setMessage("")
-    load()
+    setError("")
+    try {
+      await api(`/api/arrangements/${thread.arrangement.id}/messages`, { method: "POST", body: JSON.stringify({ body: message }) })
+      setMessage("")
+      toast({ title: "Message sent" })
+      load()
+    } catch (err) {
+      report(err, "The message could not be sent.")
+    }
   }
 
   const removeAd = async () => {
@@ -130,11 +161,20 @@ export default function ProductPage() {
 
   const saveMeetup = async (mode: "pinned" | "other") => {
     if (!thread) return
-    await api(`/api/arrangements/${thread.arrangement.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ meetup_mode: mode, note: meetupNote }),
-    })
-    load()
+    setError("")
+    try {
+      await api(`/api/arrangements/${thread.arrangement.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ meetup_mode: mode, note: meetupNote }),
+      })
+      toast({
+        title: "Meeting place saved",
+        description: mode === "pinned" ? "You will meet at the pin." : "The other meeting place was saved.",
+      })
+      load()
+    } catch (err) {
+      report(err, "The meeting place could not be saved.")
+    }
   }
 
   return (
@@ -172,14 +212,25 @@ export default function ProductPage() {
         <Card>
           <CardHeader><CardTitle>Respond</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            <Input placeholder="Amount" type="number" value={amount} onChange={(event) => setAmount(event.target.value)} />
-            <Input placeholder="Note" value={note} onChange={(event) => setNote(event.target.value)} />
-            <Input placeholder="Item you would exchange" value={offeredItem} onChange={(event) => setOfferedItem(event.target.value)} />
-            <div className="flex flex-wrap gap-2">
-              {product.accepts_bids ? <Button onClick={sendBid}>Place bid</Button> : null}
-              {product.accepts_buy ? <Button variant="outline" onClick={() => sendOffer("buy")}>Plan a buy</Button> : null}
-              {product.accepts_exchange ? <Button variant="outline" onClick={() => sendOffer("exchange")}>Plan an exchange</Button> : null}
-            </div>
+            {isLoading ? <p className="text-sm text-muted-foreground">Checking your session...</p> : null}
+            {!isLoading && !user ? (
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">Sign in to bid, plan a buy, or plan an exchange. Your response is saved to this ad.</p>
+                <Button asChild><Link href="/login">Sign in</Link></Button>
+              </div>
+            ) : null}
+            {!isLoading && user ? (
+              <>
+                <Input placeholder="Amount" type="number" value={amount} onChange={(event) => setAmount(event.target.value)} />
+                <Input placeholder="Note" value={note} onChange={(event) => setNote(event.target.value)} />
+                <Input placeholder="Item you would exchange" value={offeredItem} onChange={(event) => setOfferedItem(event.target.value)} />
+                <div className="flex flex-wrap gap-2">
+                  {product.accepts_bids ? <Button onClick={sendBid}>Place bid</Button> : null}
+                  {product.accepts_buy ? <Button variant="outline" onClick={() => sendOffer("buy")}>Plan a buy</Button> : null}
+                  {product.accepts_exchange ? <Button variant="outline" onClick={() => sendOffer("exchange")}>Plan an exchange</Button> : null}
+                </div>
+              </>
+            ) : null}
           </CardContent>
         </Card>
       ) : null}

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
+import { api } from "@/lib/api"
 import { Loader2, DollarSign, Clock, X } from "lucide-react"
 
 interface BidDialogProps {
@@ -86,11 +87,8 @@ export function BidDialog({
     setIsSubmitting(true)
 
     try {
-      const response = await fetch("/api/bids", {
+      await api("/api/bids", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify({
           location_id: locationId,
           amount: amountNum,
@@ -98,14 +96,8 @@ export function BidDialog({
         }),
       })
 
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to create bid")
-      }
-
       toast({
-        title: "Bid submitted!",
+        title: "Bid saved",
         description: `Your bid of $${amountNum.toFixed(2)} has been placed on "${locationName}".`,
       })
 
@@ -114,10 +106,12 @@ export function BidDialog({
       setMessage("")
       onOpenChange(false)
       onBidCreated?.()
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const raw = error instanceof Error ? error.message : "The bid could not be saved."
+      const description = raw === "Unauthorized" || raw === "Invalid token" ? "Sign in to place a bid." : raw
       toast({
-        title: "Error",
-        description: error.message || "Failed to submit bid. Please try again.",
+        title: "Bid not saved",
+        description,
         variant: "destructive",
       })
     } finally {

@@ -1454,8 +1454,9 @@ export function MapContainer() {
             })
 
             if (!response.ok) {
-              const error = await response.json()
-              throw new Error(error.message || 'Failed to save location')
+              const error = await response.json().catch(() => ({}))
+              const message = error.error || error.message || "Failed to save location"
+              throw new Error(message === "Unauthorized" || message === "Invalid token" ? "Sign in to save this place." : message)
             }
 
             const newLocation = await response.json()

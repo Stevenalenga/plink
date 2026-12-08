@@ -37,7 +37,7 @@ function checkRateLimit(userId: string): boolean {
 export async function handleBidsPost(request: Request): Promise<Response> {
   try {
     const auth = await getAuth(request)
-    if (auth instanceof Response) return auth
+    if (auth instanceof Response) return json({ error: 'Sign in to place a bid.' }, 401)
     const { user, supabase } = auth
 
     if (!checkRateLimit(user.id)) {

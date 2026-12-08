@@ -38,7 +38,7 @@ async function openArrangement(
 export async function handleProductBidPost(request: Request, productId: string): Promise<Response> {
   try {
     const auth = await requireUser(request)
-    if (auth instanceof Response) return auth
+    if (auth instanceof Response) return json({ error: 'Sign in to respond to this ad.' }, 401)
     const { user, supabase } = auth
     const body = await request.json()
     const amount = Number(body.amount)
@@ -76,7 +76,7 @@ export async function handleProductBidPost(request: Request, productId: string):
 export async function handleProductBidPatch(request: Request, productId: string, bidId: string): Promise<Response> {
   try {
     const auth = await requireUser(request)
-    if (auth instanceof Response) return auth
+    if (auth instanceof Response) return json({ error: 'Sign in to update this response.' }, 401)
     const { user, supabase } = auth
     const product = await loadOwnedProduct(supabase, productId, user.id)
     if (!product) return json({ error: 'Product not found' }, 404)
@@ -115,7 +115,7 @@ export async function handleProductBidPatch(request: Request, productId: string,
 export async function handleProductOfferPost(request: Request, productId: string): Promise<Response> {
   try {
     const auth = await requireUser(request)
-    if (auth instanceof Response) return auth
+    if (auth instanceof Response) return json({ error: 'Sign in to respond to this ad.' }, 401)
     const { user, supabase } = auth
     const body = await request.json()
     const type = body.type
@@ -158,7 +158,7 @@ export async function handleProductOfferPost(request: Request, productId: string
 export async function handleProductOfferPatch(request: Request, productId: string, offerId: string): Promise<Response> {
   try {
     const auth = await requireUser(request)
-    if (auth instanceof Response) return auth
+    if (auth instanceof Response) return json({ error: 'Sign in to update this response.' }, 401)
     const { user, supabase } = auth
     const product = await loadOwnedProduct(supabase, productId, user.id)
     if (!product) return json({ error: 'Product not found' }, 404)
@@ -197,7 +197,7 @@ export async function handleProductOfferPatch(request: Request, productId: strin
 export async function handleArrangementGet(request: Request, arrangementId: string): Promise<Response> {
   try {
     const auth = await requireUser(request)
-    if (auth instanceof Response) return auth
+    if (auth instanceof Response) return json({ error: 'Sign in to view this arrangement.' }, 401)
     const { user, supabase } = auth
     const { data, error } = await supabase.from('arrangements').select('*').eq('id', arrangementId).maybeSingle()
     if (error) throw error
@@ -218,7 +218,7 @@ export async function handleArrangementGet(request: Request, arrangementId: stri
 export async function handleArrangementPatch(request: Request, arrangementId: string): Promise<Response> {
   try {
     const auth = await requireUser(request)
-    if (auth instanceof Response) return auth
+    if (auth instanceof Response) return json({ error: 'Sign in to save the meeting place.' }, 401)
     const { user, supabase } = auth
     const { data: existing } = await supabase.from('arrangements').select('seller_id, counterparty_id').eq('id', arrangementId).maybeSingle()
     if (!existing || (existing.seller_id !== user.id && existing.counterparty_id !== user.id)) {
@@ -243,7 +243,7 @@ export async function handleArrangementPatch(request: Request, arrangementId: st
 export async function handleArrangementMessagePost(request: Request, arrangementId: string): Promise<Response> {
   try {
     const auth = await requireUser(request)
-    if (auth instanceof Response) return auth
+    if (auth instanceof Response) return json({ error: 'Sign in to send a message.' }, 401)
     const { user, supabase } = auth
     const { data: arrangement } = await supabase.from('arrangements').select('seller_id, counterparty_id').eq('id', arrangementId).maybeSingle()
     if (!arrangement || (arrangement.seller_id !== user.id && arrangement.counterparty_id !== user.id)) {
