@@ -166,7 +166,7 @@ export default function ProfilePage() {
 
       if (!response.ok) {
         const error = await response.json()
-        throw new Error(error.message || 'Failed to update location')
+        throw new Error(error.error || error.message || 'Failed to update location')
       }
 
       const updatedLocation = await response.json()

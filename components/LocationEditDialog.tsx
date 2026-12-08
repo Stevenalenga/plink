@@ -7,7 +7,8 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { FollowerSelector } from "@/components/FollowerSelector"
-import type { Tables } from "@/lib/supabase"
+import { PersonShareSearch, type SharedPerson } from "@/components/PersonShareSearch"
+import { supabase, type Tables } from "@/lib/supabase"
 
 type Location = Tables["locations"]
 
@@ -32,7 +33,8 @@ export function LocationEditDialog({
 }: LocationEditDialogProps) {
   const [name, setName] = useState("")
   const [url, setUrl] = useState("")
-  const [visibility, setVisibility] = useState<'public' | 'followers' | 'private'>("private")
+  const [visibility, setVisibility] = useState<'public' | 'followers' | 'private' | 'specific'>("private")
+  const [sharedPerson, setSharedPerson] = useState<SharedPerson | null>(null)
   const [expirationOption, setExpirationOption] = useState<'24h' | 'never' | 'custom'>('never')
   const [customHours, setCustomHours] = useState<number>(24)
   const [useSelectiveSharing, setUseSelectiveSharing] = useState(false)
@@ -62,9 +64,25 @@ export function LocationEditDialog({
         setExpirationOption('never')
       }
 
-      // Reset selective sharing state
       setUseSelectiveSharing(false)
       setSelectedFollowers([])
+      setSharedPerson(null)
+
+      if (location.visibility === "private") {
+        supabase
+          .from("location_followers")
+          .select("follower_id")
+          .eq("location_id", location.id)
+          .then(async ({ data }) => {
+            const ids = (data || []).map((row) => row.follower_id).filter(Boolean)
+            if (ids.length === 0) return
+            const { data: people } = await supabase.from("users").select("id, name, avatar_url").in("id", ids).limit(1)
+            const person = people?.[0]
+            if (!person) return
+            setVisibility("specific")
+            setSharedPerson(person)
+          })
+      }
     }
   }, [isOpen, location])
 
@@ -108,12 +126,26 @@ export function LocationEditDialog({
     }
     // If 'never', expiresAt remains null
 
+    if (visibility === "specific" && !sharedPerson) {
+      toast({
+        title: "Choose a person",
+        description: "Search for the person who should see this place.",
+        variant: "destructive",
+      })
+      return
+    }
+
+    const savedVisibility = visibility === "specific" ? "private" : visibility
     const updatedData = {
       name: name.trim(),
-      visibility,
+      visibility: savedVisibility,
       url: validatedUrl || null,
       expires_at: expiresAt,
-      selectedFollowers: visibility === 'followers' && useSelectiveSharing ? selectedFollowers : undefined,
+      selectedFollowers: visibility === "specific"
+        ? [sharedPerson!.id]
+        : visibility === "followers" && useSelectiveSharing
+          ? selectedFollowers
+          : [],
     }
 
     onSave(updatedData)
@@ -159,12 +191,12 @@ export function LocationEditDialog({
             <Select 
               value={visibility} 
               onValueChange={(value) => {
-                setVisibility(value as any)
-                // Reset selective sharing when visibility changes
+                setVisibility(value as 'public' | 'followers' | 'private' | 'specific')
                 if (value !== 'followers') {
                   setUseSelectiveSharing(false)
                   setSelectedFollowers([])
                 }
+                if (value !== 'specific') setSharedPerson(null)
               }}
             >
               <SelectTrigger id="visibility">
@@ -172,11 +204,18 @@ export function LocationEditDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="private">Private - Only you</SelectItem>
-                <SelectItem value="followers">Followers Only</SelectItem>
+                <SelectItem value="specific">One person from search</SelectItem>
+                <SelectItem value="followers">Followers only</SelectItem>
                 <SelectItem value="public">Public - Everyone</SelectItem>
               </SelectContent>
             </Select>
           </div>
+
+          {visibility === "specific" ? (
+            <div className="space-y-3 rounded-lg border bg-accent/50 p-4">
+              <PersonShareSearch selected={sharedPerson} onSelect={setSharedPerson} />
+            </div>
+          ) : null}
 
           {/* Selective Follower Sharing */}
           {visibility === 'followers' && (

@@ -13,6 +13,7 @@ import SearchMarker, { type SearchMarkerOptions } from "./markers/SearchMarker"
 import SavedLocationMarker from "./markers/SavedLocationMarker"
 import ProductMarker from "./markers/ProductMarker"
 import { LocationDialog } from "./location-dialog"
+import { LocationEditDialog } from "@/components/LocationEditDialog"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { UserSearchComponent } from "@/components/UserSearchComponent"
 import { Users } from "lucide-react"
@@ -207,6 +208,7 @@ export function MapContainer() {
   const [showMyBidsPanel, setShowMyBidsPanel] = useState(false)
   const [showBidsPanel, setShowBidsPanel] = useState(false)
   const [selectedLocationForBidsPanel, setSelectedLocationForBidsPanel] = useState<Location | null>(null)
+  const [editingMapLocation, setEditingMapLocation] = useState<Location | null>(null)
   
   // Navigation hook
   const routeNavigation = useRouteNavigation()
@@ -250,6 +252,31 @@ export function MapContainer() {
       setIsLoading(false)
     }
   }, [toast])
+
+  const saveMapLocation = useCallback(async (updates: { name: string; url?: string | null; visibility: "public" | "followers" | "private"; expires_at?: string | null; selectedFollowers?: string[] }) => {
+    if (!editingMapLocation) return
+    const { data } = await supabase.auth.getSession()
+    const token = data.session?.access_token
+    if (!token) {
+      toast({ title: "Login required", description: "Sign in to update this place.", variant: "destructive" })
+      return
+    }
+    const response = await fetch(`/api/locations/${editingMapLocation.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(updates),
+    })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      toast({ title: "Could not update the place", description: body.error || "Try again.", variant: "destructive" })
+      return
+    }
+    infoWindows.current.get(editingMapLocation.id)?.close()
+    infoWindows.current.delete(editingMapLocation.id)
+    setEditingMapLocation(null)
+    await loadLocations()
+    toast({ title: "Place updated", description: "Who can see this place has been saved." })
+  }, [editingMapLocation, loadLocations, toast])
 
   // Function to create/update the temporary search marker position
   const createTempMarker = useCallback(
@@ -1128,7 +1155,9 @@ export function MapContainer() {
             if (!infoWindow) {
               const hasLink = location.url && location.url.trim() !== ""
               const canBid = location.visibility === 'public' && location.accepts_bids && location.user_id !== user?.id
-              const isOwnerWithBids = location.user_id === user?.id && location.accepts_bids
+              const isOwner = location.user_id === user?.id
+              const isOwnerWithBids = isOwner && location.accepts_bids
+              const sharedOnly = location.visibility === "private" && !isOwner
               let linkElement = ""
               
               if (hasLink) {
@@ -1179,15 +1208,24 @@ export function MapContainer() {
                       }; flex-shrink: 0;"></div>
                       <div>
                         <div style="font-size: 0.875rem; color: #374151; font-weight: 500;">
-                          ${location.visibility === 'public' ? 'Public' : location.visibility === 'followers' ? 'Followers Only' : 'Private'}
+                          ${location.visibility === 'public' ? 'Public' : location.visibility === 'followers' ? 'Followers Only' : sharedOnly ? 'Shared with you' : 'Private'}
                         </div>
                         <div style="font-size: 0.75rem; color: #6b7280;">
                           ${location.visibility === 'public' ? 'Visible to everyone' : 
-                            location.visibility === 'followers' ? 'Visible to your followers' : 'Only visible to you'}
+                            location.visibility === 'followers' ? 'Visible to your followers' : sharedOnly ? 'Only you and the owner can see this place' : 'Only visible to you'}
                         </div>
                       </div>
                     </div>
                     
+                    ${isOwner ? `
+                      <button
+                        id="edit-location-${location.id}"
+                        style="width: 100%; margin-top: 8px; padding: 10px 16px; background-color: #111827; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer;"
+                      >
+                        Change who can see this
+                      </button>
+                    ` : ''}
+
                     ${linkElement}
                     
                     ${canBid ? `
@@ -1230,6 +1268,17 @@ export function MapContainer() {
               })
               infoWindows.current.set(location.id, infoWindow)
               
+              if (isOwner) {
+                window.google.maps.event.addListener(infoWindow, 'domready', () => {
+                  const editButton = document.getElementById(`edit-location-${location.id}`)
+                  if (editButton) {
+                    editButton.addEventListener('click', () => {
+                      setEditingMapLocation(location)
+                    })
+                  }
+                })
+              }
+
               // Add event listener for bid button if it exists
               if (canBid) {
                 window.google.maps.event.addListener(infoWindow, 'domready', () => {
@@ -1416,6 +1465,13 @@ export function MapContainer() {
             toast({ title: "Failed to save location", description: e.message, variant: "destructive" })
           }
         }}
+      />
+
+      <LocationEditDialog
+        isOpen={Boolean(editingMapLocation)}
+        location={editingMapLocation as any}
+        onClose={() => setEditingMapLocation(null)}
+        onSave={saveMapLocation}
       />
 
       {/* Search Users Dialog */}

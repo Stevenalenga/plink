@@ -21,11 +21,41 @@ function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 }
 
-function viewerMaySee(location: LocationRow, viewerId: string | null, followingIds: Set<string>) {
+function viewerMaySee(location: LocationRow, viewerId: string | null, followingIds: Set<string>, sharedLocationIds: Set<string>) {
   if (viewerId && location.user_id === viewerId) return true
   if (location.visibility === 'public') return true
+  if (viewerId && sharedLocationIds.has(location.id)) return true
   if (location.visibility === 'followers' && viewerId && followingIds.has(location.user_id)) return true
   return false
+}
+
+async function sharedLocationIdsFor(supabase: SupabaseClient, viewerId: string) {
+  const { data, error } = await supabase
+    .from('location_followers')
+    .select('location_id')
+    .eq('follower_id', viewerId)
+  if (error) throw error
+  return new Set((data || []).map((row) => row.location_id as string))
+}
+
+async function replaceLocationShares(supabase: SupabaseClient, locationId: string, ownerId: string, shareIds: string[]) {
+  const unique = [...new Set(shareIds.filter((id) => isUuid(id) && id !== ownerId))]
+  if (unique.length > 8) return json({ error: 'You can share a place with at most 8 people' }, 400)
+  if (unique.length > 0) {
+    const { data: people, error: peopleError } = await supabase.from('users').select('id').in('id', unique)
+    if (peopleError) throw peopleError
+    if ((people || []).length !== unique.length) return json({ error: 'Choose a person from search' }, 400)
+  }
+
+  const { error: deleteError } = await supabase.from('location_followers').delete().eq('location_id', locationId)
+  if (deleteError) throw deleteError
+  if (unique.length > 0) {
+    const { error: insertError } = await supabase.from('location_followers').insert(
+      unique.map((id) => ({ location_id: locationId, follower_id: id }))
+    )
+    if (insertError) throw insertError
+  }
+  return null
 }
 
 async function followingIdsFor(supabase: SupabaseClient, viewerId: string, ownerIds?: string[]) {
@@ -74,6 +104,8 @@ export async function handleLocationsGet(request: Request): Promise<Response> {
 
     let query = supabase.from('locations').select(LOCATION_SELECT)
     let followingIds = new Set<string>()
+    const sharedIds = user && isUuid(user.id) ? await sharedLocationIdsFor(supabase, user.id) : new Set<string>()
+    const sharedList = [...sharedIds].filter(isUuid)
 
     if (!user) {
       query = query.eq('visibility', 'public')
@@ -82,9 +114,10 @@ export async function handleLocationsGet(request: Request): Promise<Response> {
     } else if (ownerId) {
       query = query.eq('user_id', ownerId)
       followingIds = await followingIdsFor(supabase, user.id, [ownerId])
-      query = followingIds.has(ownerId)
-        ? query.in('visibility', ['public', 'followers'])
-        : query.eq('visibility', 'public')
+      const parts = ['visibility.eq.public']
+      if (followingIds.has(ownerId)) parts.push('visibility.eq.followers')
+      if (sharedList.length > 0) parts.push(`id.in.(${sharedList.join(',')})`)
+      query = query.or(parts.join(','))
     } else {
       if (!isUuid(user.id)) return json({ error: 'Invalid user' }, 400)
       followingIds = await followingIdsFor(supabase, user.id)
@@ -93,13 +126,14 @@ export async function handleLocationsGet(request: Request): Promise<Response> {
       if (followed.length > 0) {
         parts.push(`and(visibility.eq.followers,user_id.in.(${followed.join(',')}))`)
       }
+      if (sharedList.length > 0) parts.push(`id.in.(${sharedList.join(',')})`)
       query = query.or(parts.join(','))
     }
 
     const { data, error } = await query
     if (error) throw error
 
-    let visible = ((data || []) as LocationRow[]).filter((location) => viewerMaySee(location, user?.id || null, followingIds))
+    let visible = ((data || []) as LocationRow[]).filter((location) => viewerMaySee(location, user?.id || null, followingIds, sharedIds))
     if (user) visible = await applySelectiveSharing(supabase, visible, user.id)
 
     return json(visible)
@@ -147,18 +181,11 @@ export async function handleLocationsPost(request: Request): Promise<Response> {
 
     const newLocation = data[0]
 
-    if (visibility === 'followers' && selectedFollowers && Array.isArray(selectedFollowers) && selectedFollowers.length > 0) {
-      const locationFollowersData = selectedFollowers.map((followerId: string) => ({
-        location_id: newLocation.id,
-        follower_id: followerId,
-      }))
-
-      const { error: followersError } = await supabase
-        .from('location_followers')
-        .insert(locationFollowersData)
-
-      if (followersError) {
-        console.error('Error adding location followers:', followersError)
+    if (visibility !== 'public' && Array.isArray(selectedFollowers) && selectedFollowers.length > 0) {
+      const shareError = await replaceLocationShares(supabase, newLocation.id, user.id, selectedFollowers)
+      if (shareError) {
+        await supabase.from('locations').delete().eq('id', newLocation.id)
+        return shareError
       }
     }
 
@@ -193,7 +220,12 @@ export async function handleLocationPatch(request: Request, locationId: string):
     const updateData: Record<string, unknown> = {}
     if (name !== undefined) updateData.name = name
     if (url !== undefined) updateData.url = url
-    if (visibility !== undefined) updateData.visibility = visibility
+    if (visibility !== undefined) {
+      if (!['public', 'followers', 'private'].includes(visibility)) {
+        return json({ error: 'Invalid visibility' }, 400)
+      }
+      updateData.visibility = visibility
+    }
     if (expires_at !== undefined) updateData.expires_at = expires_at
 
     const { data: updatedLocation, error: updateError } = await supabase
@@ -205,31 +237,10 @@ export async function handleLocationPatch(request: Request, locationId: string):
 
     if (updateError) throw updateError
 
-    if (visibility === 'followers' && selectedFollowers !== undefined) {
-      await supabase
-        .from('location_followers')
-        .delete()
-        .eq('location_id', locationId)
-
-      if (Array.isArray(selectedFollowers) && selectedFollowers.length > 0) {
-        const locationFollowersData = selectedFollowers.map((followerId: string) => ({
-          location_id: locationId,
-          follower_id: followerId,
-        }))
-
-        const { error: followersError } = await supabase
-          .from('location_followers')
-          .insert(locationFollowersData)
-
-        if (followersError) {
-          console.error('Error updating location followers:', followersError)
-        }
-      }
-    } else if (visibility !== 'followers') {
-      await supabase
-        .from('location_followers')
-        .delete()
-        .eq('location_id', locationId)
+    if (visibility !== undefined || selectedFollowers !== undefined) {
+      const shareIds = visibility === 'public' || !Array.isArray(selectedFollowers) ? [] : selectedFollowers
+      const shareError = await replaceLocationShares(supabase, locationId, user.id, shareIds)
+      if (shareError) return shareError
     }
 
     return json(updatedLocation)
