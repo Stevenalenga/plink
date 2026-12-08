@@ -1,5 +1,67 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAuth, getOptionalAuth } from '../lib/auth'
 import { errorMessage, json } from '../lib/http'
+
+const LOCATION_SELECT = `
+  *,
+  users (
+    id,
+    name,
+    avatar_url
+  )
+`
+
+type LocationRow = {
+  id: string
+  user_id: string
+  visibility: string
+}
+
+function isUuid(value: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
+}
+
+function viewerMaySee(location: LocationRow, viewerId: string | null, followingIds: Set<string>) {
+  if (viewerId && location.user_id === viewerId) return true
+  if (location.visibility === 'public') return true
+  if (location.visibility === 'followers' && viewerId && followingIds.has(location.user_id)) return true
+  return false
+}
+
+async function followingIdsFor(supabase: SupabaseClient, viewerId: string, ownerIds?: string[]) {
+  let query = supabase.from('followers').select('following_id').eq('follower_id', viewerId)
+  if (ownerIds && ownerIds.length > 0) query = query.in('following_id', ownerIds)
+  const { data, error } = await query
+  if (error) throw error
+  return new Set((data || []).map((row) => row.following_id as string))
+}
+
+async function applySelectiveSharing<T extends LocationRow>(supabase: SupabaseClient, rows: T[], viewerId: string) {
+  const sharedIds = rows
+    .filter((location) => location.visibility === 'followers' && location.user_id !== viewerId)
+    .map((location) => location.id)
+  if (sharedIds.length === 0) return rows
+
+  const { data, error } = await supabase
+    .from('location_followers')
+    .select('location_id, follower_id')
+    .in('location_id', sharedIds)
+  if (error) throw error
+
+  const allowedByLocation = new Map<string, Set<string>>()
+  for (const entry of data || []) {
+    const allowed = allowedByLocation.get(entry.location_id) || new Set<string>()
+    allowed.add(entry.follower_id)
+    allowedByLocation.set(entry.location_id, allowed)
+  }
+
+  return rows.filter((location) => {
+    if (location.visibility !== 'followers' || location.user_id === viewerId) return true
+    const allowed = allowedByLocation.get(location.id)
+    if (!allowed || allowed.size === 0) return true
+    return allowed.has(viewerId)
+  })
+}
 
 export async function handleLocationsGet(request: Request): Promise<Response> {
   try {
@@ -7,96 +69,40 @@ export async function handleLocationsGet(request: Request): Promise<Response> {
     if (auth instanceof Response) return auth
 
     const { user, supabase } = auth
+    const ownerId = new URL(request.url).searchParams.get('userId')
+    if (ownerId && !isUuid(ownerId)) return json({ error: 'Invalid user' }, 400)
+
+    let query = supabase.from('locations').select(LOCATION_SELECT)
+    let followingIds = new Set<string>()
 
     if (!user) {
-      const { data, error } = await supabase
-        .from('locations')
-        .select(`
-          *,
-          users (
-            id,
-            name,
-            avatar_url
-          )
-        `)
-        .eq('visibility', 'public')
-
-      if (error) throw error
-      return json(data)
-    }
-
-    const userId = new URL(request.url).searchParams.get('userId')
-
-    let query = supabase
-      .from('locations')
-      .select(`
-        *,
-        users (
-          id,
-          name,
-          avatar_url
-        )
-      `)
-
-    if (userId) {
-      query = query.eq('user_id', userId)
-    }
-
-    if (userId && userId !== user.id) {
-      const { data: followData } = await supabase
-        .from('followers')
-        .select('id')
-        .eq('follower_id', user.id)
-        .eq('following_id', userId)
-
-      const isFollowing = followData && followData.length > 0
-
-      if (isFollowing) {
-        query = query.in('visibility', ['public', 'followers'])
-      } else {
-        query = query.eq('visibility', 'public')
+      query = query.eq('visibility', 'public')
+    } else if (ownerId && ownerId === user.id) {
+      query = query.eq('user_id', user.id)
+    } else if (ownerId) {
+      query = query.eq('user_id', ownerId)
+      followingIds = await followingIdsFor(supabase, user.id, [ownerId])
+      query = followingIds.has(ownerId)
+        ? query.in('visibility', ['public', 'followers'])
+        : query.eq('visibility', 'public')
+    } else {
+      if (!isUuid(user.id)) return json({ error: 'Invalid user' }, 400)
+      followingIds = await followingIdsFor(supabase, user.id)
+      const followed = [...followingIds].filter(isUuid)
+      const parts = [`visibility.eq.public`, `user_id.eq.${user.id}`]
+      if (followed.length > 0) {
+        parts.push(`and(visibility.eq.followers,user_id.in.(${followed.join(',')}))`)
       }
+      query = query.or(parts.join(','))
     }
 
     const { data, error } = await query
     if (error) throw error
 
-    let filteredData = data || []
+    let visible = ((data || []) as LocationRow[]).filter((location) => viewerMaySee(location, user?.id || null, followingIds))
+    if (user) visible = await applySelectiveSharing(supabase, visible, user.id)
 
-    if (userId && userId !== user.id) {
-      const followersLocations = filteredData.filter((loc) => loc.visibility === 'followers')
-
-      if (followersLocations.length > 0) {
-        const locationIds = followersLocations.map((loc) => loc.id)
-
-        const { data: locationFollowers } = await supabase
-          .from('location_followers')
-          .select('location_id')
-          .in('location_id', locationIds)
-
-        const locationsWithSelectiveSharing = new Set(
-          locationFollowers?.map((entry) => entry.location_id) || []
-        )
-
-        const { data: userAccess } = await supabase
-          .from('location_followers')
-          .select('location_id')
-          .in('location_id', locationIds)
-          .eq('follower_id', user.id)
-
-        const accessibleLocationIds = new Set(
-          userAccess?.map((entry) => entry.location_id) || []
-        )
-
-        filteredData = filteredData.filter((loc) => {
-          if (loc.visibility !== 'followers') return true
-          if (!locationsWithSelectiveSharing.has(loc.id)) return true
-          return accessibleLocationIds.has(loc.id)
-        })
-      }
-    }
-
-    return json(filteredData)
+    return json(visible)
   } catch (error) {
     return json({ error: errorMessage(error) }, 500)
   }

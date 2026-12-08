@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { useUser } from "@/hooks/use-user"
 import { supabase } from "@/lib/supabase"
+import { api } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -105,38 +106,12 @@ export default function UserProfilePage() {
           console.error("Exception fetching counts:", countErr)
         }
         
-        // Fetch visible locations based on visibility and follow status
         try {
-          let query = supabase.from("locations").select("*").eq("user_id", userId)
-          
-          // If this is not the current user's profile, apply visibility filters
-          if (!user || user.id !== userId) {
-            if (user && isFollowing) {
-              // If following, can see public and followers-only locations
-              query = supabase
-                .from("locations")
-                .select("*")
-                .eq("user_id", userId)
-                .in("visibility", ["public", "followers"])
-            } else {
-              // Otherwise, only public locations
-              query = supabase
-                .from("locations")
-                .select("*")
-                .eq("user_id", userId)
-                .eq("visibility", "public")
-            }
-          }
-          
-          const { data: locationsData, error: locationsError } = await query
-          
-          if (locationsError) {
-            console.error("Error fetching locations:", locationsError)
-          } else {
-            setLocations(locationsData || [])
-          }
+          const locationsData = await api(`/api/locations?userId=${userId}`)
+          setLocations(Array.isArray(locationsData) ? locationsData : [])
         } catch (locErr) {
           console.error("Exception fetching locations:", locErr)
+          setLocations([])
         }
         
       } catch (error: any) {
@@ -189,17 +164,10 @@ export default function UserProfilePage() {
         
         setIsFollowing(true)
         setFollowerCount(prev => prev + 1)
-        
-        // Reload locations since following status changed (can now see followers-only locations)
-        const { data: locationsData, error: locationsError } = await supabase
-          .from("locations")
-          .select("*")
-          .eq("user_id", profileUser.id)
-          .or("visibility.eq.public,visibility.eq.followers")
-          
-        if (locationsError) throw locationsError
-        setLocations(locationsData || [])
       }
+
+      const locationsData = await api(`/api/locations?userId=${profileUser.id}`)
+      setLocations(Array.isArray(locationsData) ? locationsData : [])
       
       toast({
         title: isFollowing ? "Unfollowed" : "Following",

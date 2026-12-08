@@ -225,152 +225,19 @@ export function MapContainer() {
   // Persist last computed route payload for saving
   const lastDirectionsResultRef = useRef<any | null>(null)
 
-  // Load locations only for logged-in users
   const loadLocations = useCallback(async () => {
-    if (!user) {
-      setMarkers([])
-      return
-    }
-    
     try {
       setIsLoading(true)
-      console.log("Loading locations for user:", user.id)
-      
-      // Check if session is still valid and refresh if needed
-      const { data: { session }, error: sessionError } = await supabase.auth.getSession()
-      
-      if (sessionError || !session) {
-        console.error("Session invalid, attempting refresh...")
-        const { error: refreshError } = await supabase.auth.refreshSession()
-        
-        if (refreshError) {
-          console.error("Failed to refresh session:", refreshError)
-          toast({
-            title: "Session expired",
-            description: "Please log in again",
-            variant: "destructive",
-          })
-          router.push("/login")
-          return
-        }
-        console.log("Session refreshed successfully")
+      const { data } = await supabase.auth.getSession()
+      const token = data.session?.access_token
+      const response = await fetch("/api/locations", {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      })
+      const body = await response.json().catch(() => [])
+      if (!response.ok) {
+        throw new Error(typeof body?.error === "string" ? body.error : "Failed to load locations")
       }
-      
-      // First get the list of users being followed
-      // Note: This might fail if the followers table doesn't exist yet
-      let followingIds: string[] = [];
-      try {
-        const { data: following, error: followingError } = await supabase
-          .from('followers')
-          .select('following_id')
-          .eq('follower_id', user.id)
-        
-        if (followingError) {
-          // Only log if it's not a "relation does not exist" error
-          if (followingError.code !== '42P01') {
-            console.warn("Error loading following list:", followingError.message)
-          }
-          // Don't throw error, just continue with empty following list
-        } else {
-          followingIds = following?.map(f => f.following_id) || []
-          console.log("Following IDs:", followingIds)
-        }
-      } catch (followErr) {
-        console.warn("Exception loading following list, continuing without followers")
-        // Continue with empty following list
-      }
-
-      // Simplified query - let RLS policies handle all filtering
-      // RLS will automatically filter based on:
-      // 1. User's own locations
-      // 2. Public locations
-      // 3. Follower-shared locations (if user follows the owner)
-      console.log("Loading locations with RLS-based filtering...")
-      
-      const { data: allLocations, error: locationsError } = await supabase
-        .from("locations")
-        .select(`
-          *,
-          users:user_id (
-            id,
-            name,
-            avatar_url
-          )
-        `)
-        .order("created_at", { ascending: false })
-      
-      if (locationsError) {
-        console.error("Error loading locations - Full error:", locationsError)
-        console.error("Error code:", locationsError.code)
-        console.error("Error message:", locationsError.message)
-        console.error("Error details:", locationsError.details)
-        console.error("Error hint:", locationsError.hint)
-        console.error("Error stringified:", JSON.stringify(locationsError, null, 2))
-        
-        // Check if it's a JWT/authentication error
-        if (locationsError.code === 'PGRST301' || locationsError.code === 'PGRST303' || locationsError.message?.includes('JWT')) {
-          console.log("Authentication error detected, attempting to refresh session...")
-          
-          // Try to refresh the session
-          const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession()
-          
-          if (refreshError || !refreshData.session) {
-            console.error("Session refresh failed, redirecting to login")
-            toast({
-              title: "Session expired",
-              description: "Please log in again",
-              variant: "destructive"
-            })
-            router.push("/login")
-            return
-          }
-          
-          // Retry the query with refreshed session
-          console.log("Session refreshed successfully, retrying location query...")
-          const { data: retryLocations, error: retryError } = await supabase
-            .from("locations")
-            .select(`
-              *,
-              users:user_id (
-                id,
-                name,
-                avatar_url
-              )
-            `)
-            .order("created_at", { ascending: false })
-          
-          if (retryError) {
-            console.error("Retry failed:", retryError)
-            toast({
-              title: "Failed to load locations",
-              description: "Please try refreshing the page",
-              variant: "destructive",
-            })
-            setMarkers([])
-            setIsLoading(false)
-            return
-          }
-          
-          console.log("Successfully loaded locations after retry:", retryLocations?.length || 0)
-          setMarkers(retryLocations || [])
-          setIsLoading(false)
-          return
-        }
-        
-        // Other errors - don't redirect, just show error
-        toast({
-          title: "Error loading locations",
-          description: locationsError.message || "Failed to load locations",
-          variant: "destructive"
-        })
-        setMarkers([])
-        setIsLoading(false)
-        return
-      }
-
-      console.log("Loaded locations:", allLocations)
-      setMarkers(allLocations || [])
-      
+      setMarkers(Array.isArray(body) ? body : [])
     } catch (error: any) {
       console.error("Error loading locations:", error)
       toast({
@@ -378,12 +245,11 @@ export function MapContainer() {
         description: error.message || "Failed to load locations",
         variant: "destructive",
       })
-      // Set empty markers to prevent UI from waiting for data
       setMarkers([])
     } finally {
       setIsLoading(false)
     }
-  }, [toast, user, router])
+  }, [toast])
 
   // Function to create/update the temporary search marker position
   const createTempMarker = useCallback(
@@ -790,15 +656,8 @@ export function MapContainer() {
     loadProducts()
   }, [loadProducts, user])
 
-  // Load locations when map is ready and user is authenticated
   useEffect(() => {
-    if (map && user) {
-      console.log("Map and user ready, loading locations")
-      loadLocations()
-    } else if (!user) {
-      console.log("No user, clearing markers")
-      setMarkers([]) // Clear markers if logged out
-    }
+    if (map) loadLocations()
   }, [map, user, loadLocations])
 
   // Debug effect to monitor markers state

@@ -66,8 +66,7 @@ export function ExploreLocations() {
       api("/api/locations").then(
         (data) => {
           if (active) {
-            const rows = Array.isArray(data) ? data : []
-            setLocations(rows.filter((location: Location) => location.visibility === "public"))
+            setLocations(Array.isArray(data) ? data : [])
           }
         },
         (error: Error) => {
@@ -94,7 +93,7 @@ export function ExploreLocations() {
       <div>
         <h1 className="text-3xl font-bold">Explore</h1>
         <p className="mt-2 text-muted-foreground">
-          Browse live Sellzone ads and public places. Ads stay on the map for 7 days, and the pin turns red in the last 24 hours.
+          Browse live Sellzone ads and places you are allowed to see. Private places stay with their owner, followers-only places show to followers, and public places show to everyone.
         </p>
       </div>
 
@@ -168,7 +167,9 @@ export function ExploreLocations() {
                     <MapPin className="h-4 w-4 text-muted-foreground" />
                     {location.name}
                   </CardTitle>
-                  <CardDescription>{location.users?.name || "Saved place"} · public</CardDescription>
+                  <CardDescription>
+                    {location.users?.name || "Saved place"} · {location.visibility === "followers" ? "Followers only" : location.visibility === "private" ? "Private" : "Public"}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <p className="text-sm text-muted-foreground">
@@ -182,7 +183,7 @@ export function ExploreLocations() {
             ))}
           </div>
           {!loading && !locationError && visibleLocations.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No public locations yet.</p>
+            <p className="text-sm text-muted-foreground">No places shared with you yet.</p>
           ) : null}
         </TabsContent>
       </Tabs>
