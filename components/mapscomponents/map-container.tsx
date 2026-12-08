@@ -29,6 +29,8 @@ import { BidsPanel } from "@/components/BidsPanel"
 import { MyBidsPanel } from "@/components/MyBidsPanel"
 import { Button } from "@/components/ui/button"
 import { DollarSign } from "lucide-react"
+import { MapPinFilter, defaultMapPinFilters, type MapPinFilters } from "./map-pin-filter"
+import { sellAdInRegion } from "@/lib/map-regions"
 
 // Minimal global declarations to satisfy TS when Google Maps JS API loads at runtime
 declare global {
@@ -209,6 +211,7 @@ export function MapContainer() {
   const [showBidsPanel, setShowBidsPanel] = useState(false)
   const [selectedLocationForBidsPanel, setSelectedLocationForBidsPanel] = useState<Location | null>(null)
   const [editingMapLocation, setEditingMapLocation] = useState<Location | null>(null)
+  const [pinFilters, setPinFilters] = useState<MapPinFilters>(defaultMapPinFilters)
   
   // Navigation hook
   const routeNavigation = useRouteNavigation()
@@ -1026,6 +1029,19 @@ export function MapContainer() {
         </div>
       </div>
 
+      <div className="absolute left-4 top-36 z-30">
+        <MapPinFilter
+          value={pinFilters}
+          onChange={setPinFilters}
+          counts={{
+            locations: markers.filter((location) => location.visibility !== "followers" && location.visibility !== "private").length,
+            followers: markers.filter((location) => location.visibility === "followers").length,
+            privatePins: markers.filter((location) => location.visibility === "private").length,
+            sellzone: productPins.filter((product) => new Date(product.expires_at).getTime() > Date.now() && sellAdInRegion(product.lat, product.lng, pinFilters.continent, pinFilters.country)).length,
+          }}
+        />
+      </div>
+
       {/* Route Info */}
       {routeInfo && (
         <div className="absolute top-4 right-4 z-30">
@@ -1125,7 +1141,7 @@ export function MapContainer() {
       />
 
       {/* Render saved location markers using SavedLocationMarker */}
-      {productPins.filter((product) => new Date(product.expires_at).getTime() > Date.now()).map((product) => (
+      {productPins.filter((product) => pinFilters.sellzone && new Date(product.expires_at).getTime() > Date.now() && sellAdInRegion(product.lat, product.lng, pinFilters.continent, pinFilters.country)).map((product) => (
         <ProductMarker
           key={product.id}
           map={map}
@@ -1137,7 +1153,7 @@ export function MapContainer() {
         />
       ))}
 
-      {markers.map((location) => (
+      {markers.filter((location) => location.visibility === "followers" ? pinFilters.followers : location.visibility === "private" ? pinFilters.privatePins : pinFilters.locations).map((location) => (
         <SavedLocationMarker
           key={location.id}
           map={map}
