@@ -31,6 +31,17 @@ export default function MySellzonePage() {
       .catch(() => setExtensions({ week: false, month: false, year: false }))
   }, [])
 
+  const removeAd = async (id: string) => {
+    if (!window.confirm("Remove this ad? Bids and requests on it will be removed too. Its end date is not extended.")) return
+    setError("")
+    try {
+      await api(`/api/products/${id}`, { method: "DELETE" })
+      setProducts((current) => current.filter((product) => product.id !== id))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove the ad")
+    }
+  }
+
   const recreate = async (id: string) => {
     setError("")
     try {
@@ -71,8 +82,11 @@ export default function MySellzonePage() {
               {product.status} · until {new Date(product.expires_at).toLocaleString()}
               {product.price != null ? ` · ${product.currency} ${product.price}` : ""}
             </p>
+            <p className="text-sm text-muted-foreground">Editing keeps this end date. It changes only when you pay to extend this ad.</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" asChild><Link href={`/sellzone/${product.id}`}>Open</Link></Button>
+              <Button variant="outline" size="sm" asChild><Link href={`/sellzone/${product.id}/edit`}>Edit</Link></Button>
+              <Button variant="outline" size="sm" onClick={() => removeAd(product.id)}>Remove</Button>
               <Button variant="outline" size="sm" onClick={() => recreate(product.id)}>Recreate</Button>
               <Button size="sm" disabled={!extensions.week} onClick={() => extend(product.id, "week")}>Extend 1 week</Button>
               <Button size="sm" disabled={!extensions.month} onClick={() => extend(product.id, "month")}>1 month</Button>

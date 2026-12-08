@@ -6,8 +6,9 @@ import { useUser } from "@/hooks/use-user"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { MapPin, RouteIcon, Settings, Share2, Trash2, Users, UserPlus, Edit3, DollarSign } from "lucide-react"
+import { MapPin, Settings, Share2, Store, Trash2, Users, UserPlus, Edit3, DollarSign } from "lucide-react"
 import { supabase } from "@/lib/supabase"
+import { api } from "@/lib/api"
 import { MyBidsPanel } from "@/components/MyBidsPanel"
 import { useToast } from "@/hooks/use-toast"
 import type { Tables } from "@/lib/supabase"
@@ -20,12 +21,22 @@ import { Textarea } from "@/components/ui/textarea"
 import { LocationEditDialog } from "@/components/LocationEditDialog"
 
 type Location = Tables["locations"]
-type Route = Tables["routes"]
+type ProductAd = {
+  id: string
+  title: string
+  price: number | null
+  currency: string
+  status: string
+  visibility: string
+  lat: number
+  lng: number
+  expires_at: string
+}
 
 export default function ProfilePage() {
   const { user, isAuthenticated, signOut, isLoading } = useUser()
   const [locations, setLocations] = useState<Location[]>([])
-  const [routes, setRoutes] = useState<Route[]>([])
+  const [products, setProducts] = useState<ProductAd[]>([])
   const [isDataLoading, setIsDataLoading] = useState(true)
   const [followersCount, setFollowersCount] = useState(0)
   const [followingCount, setFollowingCount] = useState(0)
@@ -54,11 +65,12 @@ export default function ProfilePage() {
         if (locationError) throw locationError
         setLocations(locationData || [])
 
-        // Fetch user's routes
-        const { data: routeData, error: routeError } = await supabase.from("routes").select("*").eq("user_id", user.id)
-
-        if (routeError) throw routeError
-        setRoutes(routeData || [])
+        try {
+          const ads = await api("/api/products?scope=mine")
+          setProducts(Array.isArray(ads) ? ads : [])
+        } catch {
+          setProducts([])
+        }
 
         // Fetch follower counts
         const { count: followers, error: followersError } = await supabase
@@ -92,6 +104,24 @@ export default function ProfilePage() {
     }
   }, [user, toast])
 
+  const deleteProduct = async (id: string) => {
+    if (!window.confirm("Remove this ad? Its end date is not extended. Bids and requests on it will be removed.")) return
+    try {
+      await api(`/api/products/${id}`, { method: "DELETE" })
+      setProducts((prev) => prev.filter((product) => product.id !== id))
+      toast({
+        title: "Ad removed",
+        description: "The Sellzone ad has been removed",
+      })
+    } catch (error: any) {
+      toast({
+        title: "Error removing ad",
+        description: error.message,
+        variant: "destructive",
+      })
+    }
+  }
+
   const deleteLocation = async (id: string) => {
     try {
       const { error } = await supabase.from("locations").delete().eq("id", id)
@@ -108,34 +138,6 @@ export default function ProfilePage() {
     } catch (error: any) {
       toast({
         title: "Error deleting location",
-        description: error.message,
-        variant: "destructive",
-      })
-    }
-  }
-
-  const deleteRoute = async (id: string) => {
-    try {
-      // Delete route points first
-      const { error: pointsError } = await supabase.from("route_points").delete().eq("route_id", id)
-
-      if (pointsError) throw pointsError
-
-      // Then delete the route
-      const { error } = await supabase.from("routes").delete().eq("id", id)
-
-      if (error) throw error
-
-      // Update local state
-      setRoutes((prev) => prev.filter((route) => route.id !== id))
-
-      toast({
-        title: "Route deleted",
-        description: "The route has been removed",
-      })
-    } catch (error: any) {
-      toast({
-        title: "Error deleting route",
         description: error.message,
         variant: "destructive",
       })
@@ -224,11 +226,12 @@ export default function ProfilePage() {
         if (locationError) throw locationError
         setLocations(locationData || [])
 
-        // Fetch user's routes
-        const { data: routeData, error: routeError } = await supabase.from("routes").select("*").eq("user_id", user.id)
-
-        if (routeError) throw routeError
-        setRoutes(routeData || [])
+        try {
+          const ads = await api("/api/products?scope=mine")
+          setProducts(Array.isArray(ads) ? ads : [])
+        } catch {
+          setProducts([])
+        }
 
         // Fetch follower counts
         const { count: followers, error: followersError } = await supabase
@@ -289,8 +292,8 @@ export default function ProfilePage() {
                   <span>{locations.length} Saved Locations</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <RouteIcon className="h-4 w-4 text-muted-foreground" />
-                  <span>{routes.length} Saved Routes</span>
+                  <Store className="h-4 w-4 text-muted-foreground" />
+                  <span>{products.length} Sellzone ads</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Users className="h-4 w-4 text-muted-foreground" />
@@ -322,10 +325,10 @@ export default function ProfilePage() {
 
         <div className="md:w-2/3">
           <Tabs defaultValue="locations">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="locations">My Locations</TabsTrigger>
-              <TabsTrigger value="routes">My Routes</TabsTrigger>
-              <TabsTrigger value="bids">My Bids</TabsTrigger>
+            <TabsList className="grid h-auto w-full grid-cols-3 gap-1 p-1.5">
+              <TabsTrigger value="locations" className="px-3 py-2.5">My Locations</TabsTrigger>
+              <TabsTrigger value="sellzone" className="px-3 py-2.5">Sellzone</TabsTrigger>
+              <TabsTrigger value="bids" className="px-3 py-2.5">My Bids</TabsTrigger>
             </TabsList>
             <TabsContent value="locations" className="mt-4">
               <Card>
@@ -421,40 +424,58 @@ export default function ProfilePage() {
                 </CardContent>
               </Card>
             </TabsContent>
-            <TabsContent value="routes" className="mt-4">
+            <TabsContent value="sellzone" className="mt-4">
               <Card>
-                <CardHeader>
-                  <CardTitle>Saved Routes</CardTitle>
-                  <CardDescription>Manage your saved routes</CardDescription>
+                <CardHeader className="flex flex-row items-center justify-between gap-4">
+                  <div>
+                    <CardTitle>Sellzone ads</CardTitle>
+                    <CardDescription>Your product ads, including ones that have expired</CardDescription>
+                  </div>
+                  <Button size="sm" onClick={() => router.push("/sellzone/new")}>New ad</Button>
                 </CardHeader>
                 <CardContent>
                   {isDataLoading ? (
                     <div className="text-center py-4">Loading...</div>
-                  ) : routes.length === 0 ? (
-                    <div className="text-center py-4 text-muted-foreground">You haven't saved any routes yet</div>
+                  ) : products.length === 0 ? (
+                    <div className="text-center py-4 text-muted-foreground">You have not published an ad yet</div>
                   ) : (
                     <div className="grid gap-4">
-                      {routes.map((route) => (
-                        <div key={route.id} className="flex items-center justify-between p-3 border rounded-lg">
-                          <div>
-                            <h4 className="font-medium">{route.name}</h4>
-                            <p className="text-sm text-muted-foreground">
-                              {route.description} • <span className="capitalize">{route.visibility}</span>
-                            </p>
+                      {products.map((product) => {
+                        const endingSoon = product.status === "active" && new Date(product.expires_at).getTime() - Date.now() < 24 * 60 * 60 * 1000
+                        return (
+                          <div key={product.id} className="flex items-center justify-between gap-4 rounded-lg border p-4">
+                            <div>
+                              <h4 className="font-medium">{product.title}</h4>
+                              <p className="text-sm text-muted-foreground">
+                                {product.price != null ? `${product.currency} ${product.price} · ` : ""}
+                                <span className="capitalize">{product.status}</span>
+                                {endingSoon ? " · ending within 24 hours" : ""}
+                                {" · "}
+                                {new Date(product.expires_at).toLocaleString()}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Button variant="ghost" size="sm" onClick={() => router.push(`/sellzone/${product.id}`)}>
+                                Open
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => router.push(`/sellzone/${product.id}/edit`)}>
+                                <Edit3 className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => router.push(`/map?lat=${product.lat}&lng=${product.lng}`)}>
+                                <MapPin className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => deleteProduct(product.id)}
+                                className="text-destructive hover:text-destructive"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <Button variant="ghost" size="sm" onClick={() => router.push(`/routes/${route.id}`)}>
-                              <RouteIcon className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm">
-                              <Share2 className="h-4 w-4" />
-                            </Button>
-                            <Button variant="ghost" size="sm" onClick={() => deleteRoute(route.id)}>
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </div>
-                        </div>
-                      ))}
+                        )
+                      })}
                     </div>
                   )}
                 </CardContent>

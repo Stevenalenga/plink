@@ -152,6 +152,8 @@ export function MapContainer() {
   const [map, setMap] = useState<any | null>(null)
   const [markers, setMarkers] = useState<Location[]>([])
   const [productPins, setProductPins] = useState<Array<{ id: string; title: string; lat: number; lng: number; expires_at: string }>>([])
+  const productLoadRequest = useRef(0)
+  const recentProductPins = useRef<Array<{ id: string; title: string; lat: number; lng: number; expires_at: string }>>([])
   const [selectedLocation, setSelectedLocation] = useState<{ lat: number; lng: number } | null>(null)
   const [visibility, setVisibility] = useState<"public" | "followers" | "private">("private")
   const [locationName, setLocationName] = useState("")
@@ -743,16 +745,45 @@ export function MapContainer() {
     }
   }, [map, searchParams, createTempMarker, displayRoute])
 
+  const showProductPin = useCallback((product: { id: string; title: string; lat: number; lng: number; expires_at: string }) => {
+    const pin = {
+      id: product.id,
+      title: product.title,
+      lat: Number(product.lat),
+      lng: Number(product.lng),
+      expires_at: product.expires_at,
+    }
+    if (!Number.isFinite(pin.lat) || !Number.isFinite(pin.lng)) return
+    recentProductPins.current = [pin, ...recentProductPins.current.filter((item) => item.id !== pin.id)].slice(0, 20)
+    setProductPins((current) => [pin, ...current.filter((item) => item.id !== pin.id)])
+    if (map) {
+      map.panTo({ lat: pin.lat, lng: pin.lng })
+      const zoom = map.getZoom?.() || 12
+      if (zoom < 14) map.setZoom(14)
+    }
+  }, [map])
+
   const loadProducts = useCallback(async () => {
     if (!map) return
+    const requestId = ++productLoadRequest.current
     const { data } = await supabase.auth.getSession()
     const token = data.session?.access_token
     const response = await fetch("/api/products", {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
+    if (requestId !== productLoadRequest.current) return
     if (!response.ok) return
     const products = await response.json()
-    setProductPins(Array.isArray(products) ? products : [])
+    const fromApi = (Array.isArray(products) ? products : []).map((product) => ({
+      id: String(product.id),
+      title: String(product.title || "Product"),
+      lat: Number(product.lat),
+      lng: Number(product.lng),
+      expires_at: String(product.expires_at),
+    })).filter((product) => Number.isFinite(product.lat) && Number.isFinite(product.lng))
+    const seen = new Set(fromApi.map((product) => product.id))
+    const extras = recentProductPins.current.filter((product) => !seen.has(product.id) && new Date(product.expires_at).getTime() > Date.now())
+    setProductPins([...extras, ...fromApi])
   }, [map])
 
   useEffect(() => {
@@ -1216,6 +1247,7 @@ export function MapContainer() {
           title={product.title}
           expiresAt={product.expires_at}
           onClick={() => router.push(`/sellzone/${product.id}`)}
+          zIndex={1000}
         />
       ))}
 
@@ -1423,7 +1455,8 @@ export function MapContainer() {
           }
           setSearchMarkerPosition((prev) => ({ lat: prev?.lat ?? baseLat ?? 0, lng: v }))
         }}
-        onProductPublished={() => {
+        onProductPublished={(product) => {
+          showProductPin(product)
           loadProducts()
         }}
         onCancel={() => {

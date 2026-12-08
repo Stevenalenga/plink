@@ -100,6 +100,113 @@ export async function handleProductsPost(request: Request): Promise<Response> {
   }
 }
 
+export async function handleProductPatch(request: Request, productId: string): Promise<Response> {
+  try {
+    const auth = await requireUser(request)
+    if (auth instanceof Response) return auth
+    const { user, supabase } = auth
+    const body = await request.json()
+
+    if (
+      body.expires_at !== undefined
+      || body.status !== undefined
+      || body.expiring_notice_sent_at !== undefined
+      || body.user_id !== undefined
+    ) {
+      return json({ error: 'The weekly end date stays the same unless you pay to extend this ad' }, 400)
+    }
+
+    const { data: existing, error: loadError } = await supabase
+      .from('products')
+      .select('id, user_id, expires_at, status, currency')
+      .eq('id', productId)
+      .maybeSingle()
+    if (loadError) throw loadError
+    if (!existing || existing.user_id !== user.id) return json({ error: 'Product not found' }, 404)
+
+    const title = String(body.title || '').trim()
+    const description = String(body.description || '').trim()
+    const lat = body.lat
+    const lng = body.lng
+    const visibility = body.visibility || 'public'
+    if (!title || !description) return json({ error: 'Title and description are required' }, 400)
+    if (typeof lat !== 'number' || typeof lng !== 'number') return json({ error: 'A map pin is required' }, 400)
+    if (!['public', 'followers'].includes(visibility)) return json({ error: 'Invalid visibility' }, 400)
+
+    const links = parseContactLinks(body.contact_links)
+    if (links instanceof Response) return links
+    if (links.length === 0) return json({ error: 'Add at least one contact link' }, 400)
+
+    const price = body.price === undefined || body.price === null || body.price === '' ? null : Number(body.price)
+    if (price !== null && (!Number.isFinite(price) || price < 0)) return json({ error: 'Invalid price' }, 400)
+
+    const { data, error } = await supabase
+      .from('products')
+      .update({
+        title,
+        description,
+        price,
+        currency: String(body.currency || existing.currency || process.env.SELLZONE_CURRENCY || 'KES'),
+        lat,
+        lng,
+        visibility,
+        accepts_bids: Boolean(body.accepts_bids),
+        accepts_buy: body.accepts_buy !== false,
+        accepts_exchange: Boolean(body.accepts_exchange),
+        contact_links: links,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', productId)
+      .eq('user_id', user.id)
+      .select(PRODUCT_SELECT)
+      .single()
+
+    if (error) throw error
+    if (data.expires_at !== existing.expires_at || data.status !== existing.status) {
+      await supabase
+        .from('products')
+        .update({ expires_at: existing.expires_at, status: existing.status })
+        .eq('id', productId)
+        .eq('user_id', user.id)
+      return json({ error: 'The weekly end date stays the same unless you pay to extend this ad' }, 400)
+    }
+    return json(withImageUrls(data))
+  } catch (error) {
+    return json({ error: errorMessage(error) }, 500)
+  }
+}
+
+export async function handleProductDelete(request: Request, productId: string): Promise<Response> {
+  try {
+    const auth = await requireUser(request)
+    if (auth instanceof Response) return auth
+    const { user, supabase } = auth
+
+    const { data: product, error: loadError } = await supabase
+      .from('products')
+      .select('id, user_id')
+      .eq('id', productId)
+      .maybeSingle()
+    if (loadError) throw loadError
+    if (!product || product.user_id !== user.id) return json({ error: 'Product not found' }, 404)
+
+    const { data: images } = await supabase
+      .from('product_images')
+      .select('storage_path')
+      .eq('product_id', productId)
+    const paths = (images || []).map((image) => image.storage_path).filter(Boolean)
+    if (paths.length > 0) {
+      await supabase.storage.from('product-images').remove(paths)
+    }
+
+    const { error } = await supabase.from('products').delete().eq('id', productId).eq('user_id', user.id)
+    if (error) throw error
+    return json({ success: true })
+  } catch (error) {
+    return json({ error: errorMessage(error) }, 500)
+  }
+}
+
 export async function handleProductGet(request: Request, productId: string): Promise<Response> {
   try {
     const auth = await getOptionalAuth(request)

@@ -112,7 +112,7 @@ export function LocationDialog({
   setVisibility: (v: "public" | "followers" | "private") => void
   onCancel: () => void
   onSave: (validatedUrl: string | null, expiresAt?: string | null, selectedFollowers?: string[], acceptsBids?: boolean) => void
-  onProductPublished?: () => void
+  onProductPublished?: (product: { id: string; title: string; lat: number; lng: number; expires_at: string }) => void
   lat?: number | null
   lng?: number | null
   setLat?: (v: number | null) => void
@@ -238,15 +238,31 @@ export function LocationDialog({
         }),
       })
 
-      const selected = Array.from(productFiles || []).slice(0, 5)
-      for (const file of selected) {
-        const form = new FormData()
-        form.set("file", file)
-        await api(`/api/products/${product.id}/images`, { method: "POST", body: form })
+      const published = {
+        id: String(product.id),
+        title: String(product.title || productTitle.trim()),
+        lat: Number(product.lat ?? lat),
+        lng: Number(product.lng ?? lng),
+        expires_at: String(product.expires_at || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()),
       }
 
-      toast({ title: "Product published", description: "It stays on the map for 7 days." })
-      onProductPublished?.()
+      let imageWarning = ""
+      const selected = Array.from(productFiles || []).slice(0, 5)
+      for (const file of selected) {
+        try {
+          const form = new FormData()
+          form.set("file", file)
+          await api(`/api/products/${product.id}/images`, { method: "POST", body: form })
+        } catch (error) {
+          imageWarning = error instanceof Error ? error.message : "Images could not be uploaded"
+        }
+      }
+
+      onProductPublished?.(published)
+      toast({
+        title: "Product published",
+        description: imageWarning ? `The pin is on the map. ${imageWarning}` : "It stays on the map for 7 days.",
+      })
       onCancel()
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not publish the product"

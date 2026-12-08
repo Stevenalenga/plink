@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { api } from "@/lib/api"
 import { useUser } from "@/hooks/use-user"
 import { Button } from "@/components/ui/button"
@@ -39,6 +39,7 @@ type Product = {
 
 export default function ProductPage() {
   const params = useParams<{ id: string }>()
+  const router = useRouter()
   const { user } = useUser()
   const [product, setProduct] = useState<Product | null>(null)
   const [error, setError] = useState("")
@@ -115,6 +116,18 @@ export default function ProductPage() {
     load()
   }
 
+  const removeAd = async () => {
+    if (!product) return
+    if (!window.confirm("Remove this ad? Bids and requests on it will be removed too.")) return
+    setError("")
+    try {
+      await api(`/api/products/${product.id}`, { method: "DELETE" })
+      router.push("/sellzone/mine")
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove the ad")
+    }
+  }
+
   const saveMeetup = async (mode: "pinned" | "other") => {
     if (!thread) return
     await api(`/api/arrangements/${thread.arrangement.id}`, {
@@ -126,10 +139,17 @@ export default function ProductPage() {
 
   return (
     <div className="container max-w-3xl space-y-6 py-8">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">{product.title}</h1>
-        <Button variant="outline" asChild><Link href="/sellzone">All ads</Link></Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          {isOwner ? <Button variant="outline" asChild><Link href={`/sellzone/${product.id}/edit`}>Edit</Link></Button> : null}
+          {isOwner ? <Button variant="outline" onClick={removeAd}>Remove</Button> : null}
+          <Button variant="outline" asChild><Link href="/sellzone">All ads</Link></Button>
+        </div>
       </div>
+      <p className="text-sm text-muted-foreground">
+        Ends {new Date(product.expires_at).toLocaleString()}. Editing this ad keeps that date. It moves only when you pay to extend it.
+      </p>
       {hoursLeft > 0 && hoursLeft <= 24 ? <p className="text-sm text-destructive">This pin turns red: less than 24 hours left.</p> : null}
       {!product.active ? <p className="text-sm text-muted-foreground">This ad has expired. Existing bids and requests are still here.</p> : null}
       <div className="grid grid-cols-2 gap-2">

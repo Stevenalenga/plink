@@ -13,11 +13,13 @@ import {
   handleProductOfferPost,
 } from './routes/product-offers'
 import {
+  handleProductDelete,
   handleProductExtend,
   handleProductExtensions,
   handleProductGet,
   handleProductImageDelete,
   handleProductImagePost,
+  handleProductPatch,
   handleProductRecreate,
   handleProductsGet,
   handleProductsPost,
@@ -47,6 +49,8 @@ app.get('/api/products', (c) => handleProductsGet(c.req.raw))
 app.post('/api/products', (c) => handleProductsPost(c.req.raw))
 app.get('/api/products/extensions', () => handleProductExtensions())
 app.get('/api/products/:id', (c) => handleProductGet(c.req.raw, c.req.param('id')))
+app.patch('/api/products/:id', (c) => handleProductPatch(c.req.raw, c.req.param('id')))
+app.delete('/api/products/:id', (c) => handleProductDelete(c.req.raw, c.req.param('id')))
 app.post('/api/products/:id/images', (c) => handleProductImagePost(c.req.raw, c.req.param('id')))
 app.delete('/api/products/:id/images', (c) => handleProductImageDelete(c.req.raw, c.req.param('id')))
 app.post('/api/products/:id/recreate', (c) => handleProductRecreate(c.req.raw, c.req.param('id')))
