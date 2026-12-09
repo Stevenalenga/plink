@@ -1,5 +1,6 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { isSuperAdminEmail } from '../../../lib/admin'
+import { isPlaceholderName, personName } from '../../../lib/person-name'
 import { getAuth } from '../lib/auth'
 import { errorMessage, json } from '../lib/http'
 import { createServiceRoleClient, supabaseUrl } from '../lib/supabase'
@@ -77,7 +78,9 @@ export async function handleAdminUsersGet(request: Request): Promise<Response> {
       return {
         id: user.id,
         email: profile?.email || user.email || null,
-        name: profile?.name || (typeof user.user_metadata?.name === 'string' ? user.user_metadata.name : null),
+        name: !isPlaceholderName(profile?.name, user.email)
+          ? profile?.name
+          : personName(user.user_metadata, user.email),
         created_at: profile?.created_at || user.created_at,
         last_sign_in_at: user.last_sign_in_at ?? null,
         banned_until: (user as User & { banned_until?: string | null }).banned_until ?? null,

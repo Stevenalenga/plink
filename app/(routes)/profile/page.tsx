@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { LocationEditDialog } from "@/components/LocationEditDialog"
+import { personName } from "@/lib/person-name"
 
 type Location = Tables["locations"]
 type ProductAd = {
@@ -277,10 +278,10 @@ export default function ProfilePage() {
             <CardHeader>
               <div className="flex items-center gap-4">
                 <div className="h-16 w-16 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-2xl font-bold">
-                  {user?.user_metadata?.name?.charAt(0) || user?.email?.charAt(0) || "U"}
+                  {personName(user?.user_metadata, user?.email).charAt(0)}
                 </div>
                 <div>
-                  <CardTitle>{user?.user_metadata?.name || "User"}</CardTitle>
+                  <CardTitle>{personName(user?.user_metadata, user?.email)}</CardTitle>
                   <CardDescription>{user?.email}</CardDescription>
                 </div>
               </div>

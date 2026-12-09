@@ -10,7 +10,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { MapPin } from "lucide-react"
 import { useUser } from "@/hooks/use-user"
-import { useToast } from "@/hooks/use-toast"
+import { GoogleAuthButton } from "@/components/google-auth-button"
+import { MicrosoftAuthButton } from "@/components/microsoft-auth-button"
 
 export default function SignupPage() {
   const [email, setEmail] = useState("")
@@ -19,7 +20,6 @@ export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false)
   const { signUp, isAuthenticated } = useUser()
   const router = useRouter()
-  const { toast } = useToast()
 
   // Redirect if already logged in
   useEffect(() => {
@@ -102,6 +102,11 @@ export default function SignupPage() {
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? "Creating account..." : "Sign Up"}
             </Button>
+            <div className="relative py-1 text-center text-xs text-muted-foreground">
+              <span className="bg-card px-2">or</span>
+            </div>
+            <GoogleAuthButton label="Register with Google" />
+            <MicrosoftAuthButton label="Register with Microsoft" />
           </form>
         </CardContent>
         <CardFooter className="flex flex-col">

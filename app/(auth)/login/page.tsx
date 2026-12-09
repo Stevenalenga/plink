@@ -14,6 +14,8 @@ import { useToast } from "@/hooks/use-toast"
 import { supabase } from "@/lib/supabase"
 import { isSuperAdminEmail } from "@/lib/admin"
 import { MapPin } from "lucide-react"
+import { GoogleAuthButton } from "@/components/google-auth-button"
+import { MicrosoftAuthButton } from "@/components/microsoft-auth-button"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
@@ -99,6 +101,11 @@ export default function LoginPage() {
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? "Logging in..." : "Login"}
             </Button>
+            <div className="relative py-1 text-center text-xs text-muted-foreground">
+              <span className="bg-card px-2">or</span>
+            </div>
+            <GoogleAuthButton label="Continue with Google" />
+            <MicrosoftAuthButton label="Continue with Microsoft" />
           </form>
         </CardContent>
         <CardFooter className="flex flex-col">

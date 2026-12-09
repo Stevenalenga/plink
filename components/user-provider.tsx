@@ -13,6 +13,8 @@ type UserContextType = {
   isAuthenticated: boolean
   isLoading: boolean
   signIn: (email: string, password: string) => Promise<void>
+  signInWithGoogle: () => Promise<void>
+  signInWithMicrosoft: () => Promise<void>
   signUp: (email: string, password: string, name: string) => Promise<void>
   signOut: () => Promise<void>
   resetPassword: (email: string) => Promise<void>
@@ -118,6 +120,45 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     } catch (error: any) {
       toast({
         title: "Login failed",
+        description: error.message,
+        variant: "destructive",
+      })
+      throw error
+    }
+  }
+
+  const signInWithGoogle = async () => {
+    const redirectTo = `${window.location.origin}/auth/callback`
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo,
+        queryParams: { prompt: "select_account" },
+      },
+    })
+    if (error) {
+      toast({
+        title: "Google sign-in failed",
+        description: error.message,
+        variant: "destructive",
+      })
+      throw error
+    }
+  }
+
+  const signInWithMicrosoft = async () => {
+    const redirectTo = `${window.location.origin}/auth/callback`
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "azure",
+      options: {
+        redirectTo,
+        scopes: "email profile openid",
+        queryParams: { prompt: "select_account" },
+      },
+    })
+    if (error) {
+      toast({
+        title: "Microsoft sign-in failed",
         description: error.message,
         variant: "destructive",
       })
@@ -250,6 +291,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: !!user,
         isLoading,
         signIn,
+        signInWithGoogle,
+        signInWithMicrosoft,
         signUp,
         signOut,
         resetPassword,

@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { MapPin, LogIn } from "lucide-react"
 import { useUser } from "@/hooks/use-user"
 import { isSuperAdminEmail } from "@/lib/admin"
+import { personName } from "@/lib/person-name"
 import { NotificationBell } from "@/components/notification-bell"
 
 export function Header() {
@@ -69,10 +70,10 @@ export function Header() {
                   <Avatar>
                     <AvatarImage
                       src={user?.user_metadata?.avatar_url || "/placeholder.svg"}
-                      alt={user?.user_metadata?.name || user?.email}
+                      alt={personName(user?.user_metadata, user?.email)}
                     />
                     <AvatarFallback>
-                      {user?.user_metadata?.name?.charAt(0) || user?.email?.charAt(0) || "U"}
+                      {personName(user?.user_metadata, user?.email).charAt(0)}
                     </AvatarFallback>
                   </Avatar>
                 </Link>
