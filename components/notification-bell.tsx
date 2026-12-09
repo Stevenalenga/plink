@@ -13,6 +13,15 @@ type Notice = {
   kind: string
   read_at: string | null
   created_at: string
+  products?: { title?: string } | Array<{ title?: string }> | null
+}
+
+function noticeText(item: Notice) {
+  const title = Array.isArray(item.products) ? item.products[0]?.title : item.products?.title
+  const name = title ? `"${title}"` : "an ad"
+  if (item.kind.startsWith("bid_received")) return `You received a bid on ${name}.`
+  if (item.kind.startsWith("bid_accepted")) return `Your bid on ${name} was accepted.`
+  return "A product ad is expiring within 24 hours."
 }
 
 export function NotificationBell() {
@@ -68,7 +77,7 @@ export function NotificationBell() {
                 onClick={() => { if (!item.read_at) markRead(item.id); setOpen(false) }}
               >
                 <span className={item.read_at ? "text-muted-foreground" : "font-medium"}>
-                  A product ad is expiring within 24 hours.
+                  {noticeText(item)}
                 </span>
               </Link>
             ))

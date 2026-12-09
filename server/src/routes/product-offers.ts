@@ -1,3 +1,4 @@
+import { notifyBidAccepted, notifyBidReceived } from '../lib/bid-notices'
 import { errorMessage, json } from '../lib/http'
 import { isActiveListing, requireUser } from '../lib/sellzone'
 
@@ -67,6 +68,7 @@ export async function handleProductBidPost(request: Request, productId: string):
       .select()
       .single()
     if (insertError) throw insertError
+    await notifyBidReceived(supabase, product, data, user.id)
     return json(data, 201)
   } catch (error) {
     return json({ error: errorMessage(error) }, 500)
@@ -105,6 +107,7 @@ export async function handleProductBidPatch(request: Request, productId: string,
     let arrangement = null
     if (status === 'accepted') {
       arrangement = await openArrangement(supabase, product, bid.bidder_id, 'bid', bid.id)
+      await notifyBidAccepted(supabase, product, updated)
     }
     return json({ bid: updated, arrangement })
   } catch (error) {
