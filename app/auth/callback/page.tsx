@@ -40,6 +40,14 @@ export default function AuthCallbackPage() {
     let active = true
     const finish = async () => {
       const params = new URLSearchParams(window.location.search)
+      if (params.get("target") === "app") {
+        const code = params.get("code")
+        if (code) {
+          window.location.replace(`mapsocial://auth/callback?${params.toString()}`)
+          if (active) setMessage("Returning to the app...")
+          return
+        }
+      }
       const described = params.get("error_description") || params.get("error")
       if (described) {
         if (active) setMessage(described)
