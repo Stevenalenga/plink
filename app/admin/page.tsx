@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Shield } from "lucide-react"
+import { BrandMark } from "@/components/brand-mark"
 import { isSuperAdminEmail } from "@/lib/admin"
 import { useUser } from "@/hooks/use-user"
 import { Button } from "@/components/ui/button"
@@ -256,7 +256,7 @@ export default function AdminPage() {
       <header className="border-b bg-background">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
-            <Shield className="h-5 w-5 text-primary" />
+            <BrandMark className="h-8 w-8" />
             <span className="text-lg font-semibold">MapSocial admin</span>
             <Badge variant="secondary">Super admin</Badge>
           </div>

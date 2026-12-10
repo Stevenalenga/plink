@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { MapPin } from "lucide-react"
+import { BrandMark } from "@/components/brand-mark"
 import { useUser } from "@/hooks/use-user"
 import { useToast } from "@/hooks/use-toast"
 
@@ -71,9 +71,7 @@ export default function ResetPasswordPage() {
     <div className="container flex items-center justify-center min-h-[calc(100vh-4rem)] py-8">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-primary flex items-center justify-center">
-            <MapPin className="h-6 w-6 text-primary-foreground" />
-          </div>
+          <BrandMark className="mx-auto mb-4 h-12 w-12" />
           <CardTitle className="text-2xl">Create New Password</CardTitle>
           <CardDescription>Enter a new password for your account</CardDescription>
         </CardHeader>

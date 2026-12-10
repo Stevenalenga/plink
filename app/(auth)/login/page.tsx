@@ -13,7 +13,7 @@ import { useUser } from "@/hooks/use-user"
 import { useToast } from "@/hooks/use-toast"
 import { supabase } from "@/lib/supabase"
 import { isSuperAdminEmail } from "@/lib/admin"
-import { MapPin } from "lucide-react"
+import { BrandMark } from "@/components/brand-mark"
 import { GoogleAuthButton } from "@/components/google-auth-button"
 import { MicrosoftAuthButton } from "@/components/microsoft-auth-button"
 
@@ -63,9 +63,7 @@ export default function LoginPage() {
 
         <Card className="w-full">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-primary flex items-center justify-center">
-              <MapPin className="h-6 w-6 text-primary-foreground" />
-            </div>
+            <BrandMark className="mx-auto mb-4 h-12 w-12" />
             <CardTitle className="text-2xl">Welcome to MapSocial</CardTitle>
             <CardDescription>Sign in to your account</CardDescription>
           </CardHeader>

@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { ModeToggle } from "@/components/mode-toggle"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { MapPin, LogIn } from "lucide-react"
+import { LogIn } from "lucide-react"
+import { BrandMark } from "@/components/brand-mark"
 import { useUser } from "@/hooks/use-user"
 import { isSuperAdminEmail } from "@/lib/admin"
 import { personName } from "@/lib/person-name"
@@ -20,7 +21,7 @@ export function Header() {
       <div className="container flex h-16 items-center justify-between">
         <div className="flex items-center gap-2">
           <Link href="/map" className="flex items-center gap-2">
-            <MapPin className="h-6 w-6 text-primary" />
+            <BrandMark className="h-8 w-8" />
             <span className="text-xl font-bold">MapSocial</span>
           </Link>
         </div>

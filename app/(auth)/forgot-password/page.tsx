@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { MapPin, ArrowLeft } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
+import { BrandMark } from "@/components/brand-mark"
 import { useUser } from "@/hooks/use-user"
 
 export default function ForgotPasswordPage() {
@@ -35,9 +36,7 @@ export default function ForgotPasswordPage() {
     <div className="container flex items-center justify-center min-h-[calc(100vh-4rem)] py-8">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-primary flex items-center justify-center">
-            <MapPin className="h-6 w-6 text-primary-foreground" />
-          </div>
+          <BrandMark className="mx-auto mb-4 h-12 w-12" />
           <CardTitle className="text-2xl">Reset Password</CardTitle>
           <CardDescription>
             {isSubmitted

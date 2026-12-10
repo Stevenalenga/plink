@@ -4,7 +4,7 @@ import type React from "react"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Shield } from "lucide-react"
+import { BrandMark } from "@/components/brand-mark"
 import { supabase } from "@/lib/supabase"
 import { isSuperAdminEmail } from "@/lib/admin"
 import { useUser } from "@/hooks/use-user"
@@ -61,9 +61,7 @@ export default function AdminLoginPage() {
     <div className="flex min-h-screen items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary">
-            <Shield className="h-6 w-6 text-primary-foreground" />
-          </div>
+          <BrandMark className="mx-auto mb-4 h-12 w-12" />
           <CardTitle className="text-2xl">MapSocial admin</CardTitle>
           <CardDescription>Sign in with the super admin account.</CardDescription>
         </CardHeader>

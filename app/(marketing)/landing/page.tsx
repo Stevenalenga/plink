@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { BrandMark } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -12,12 +13,7 @@ export default function LandingPage() {
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
         <div className="container mx-auto px-4 py-4 flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-              <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </div>
+            <BrandMark className="h-10 w-10" />
             <span className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
               MapSocial
             </span>
@@ -31,6 +27,9 @@ export default function LandingPage() {
             </Link>
             <Link href="#privacy" className="text-sm font-medium hover:text-primary transition-colors">
               Privacy
+            </Link>
+            <Link href="/sellzone" className="text-sm font-medium hover:text-primary transition-colors">
+              Sellzone
             </Link>
             <Link href="https://github.com/Stevenalenga/MYMAPS" target="_blank" className="text-sm font-medium hover:text-primary transition-colors">
               GitHub
@@ -56,19 +55,16 @@ export default function LandingPage() {
         <div className="grid md:grid-cols-2 gap-12 items-center">
           <div className="space-y-6">
             <Badge variant="secondary" className="w-fit">
-              🚀 Now with 24-hour auto-deletion for public locations
+              Places, followers, and Sellzone ads on one map
             </Badge>
             <h1 className="text-5xl md:text-6xl font-bold leading-tight">
-              Share Your{" "}
+              Share places and{" "}
               <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-                Favorite Places
-              </span>{" "}
-              Safely
+                sell nearby
+              </span>
             </h1>
             <p className="text-xl text-muted-foreground">
-              Create, share, and discover locations with friends and followers. 
-              Built with privacy in mind, featuring smart visibility controls and 
-              automatic data cleanup.
+              Save places for yourself, your followers, or one person. Post a Sellzone ad on the map, take bids, and plan a buy or an exchange. Sign in with email, Google, or Microsoft.
             </p>
             <div className="flex flex-wrap gap-4">
               <Link href="/signup">
@@ -145,13 +141,13 @@ export default function LandingPage() {
             <div className="absolute -top-4 -right-4 bg-background border rounded-lg shadow-lg p-4 animate-pulse">
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                <span className="text-sm font-medium">Real-time Updates</span>
+                <span className="text-sm font-medium">Sellzone ads</span>
               </div>
             </div>
             <div className="absolute -bottom-4 -left-4 bg-background border rounded-lg shadow-lg p-4 animate-pulse" style={{ animationDelay: '1s' }}>
               <div className="flex items-center gap-2">
                 <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                <span className="text-sm font-medium">24hr Auto-Delete</span>
+                <span className="text-sm font-medium">Filter by country</span>
               </div>
             </div>
           </div>
@@ -162,9 +158,9 @@ export default function LandingPage() {
       <section id="features" className="container mx-auto px-4 py-20 bg-muted/50">
         <div className="text-center mb-16">
           <Badge variant="secondary" className="mb-4">Features</Badge>
-          <h2 className="text-4xl font-bold mb-4">Everything You Need to Share Locations</h2>
+          <h2 className="text-4xl font-bold mb-4">Places, people, and ads on one map</h2>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Powerful features designed with privacy and ease of use in mind
+            Keep private spots private, follow friends, and sell with a pin people can respond to.
           </p>
         </div>
 
@@ -177,10 +173,9 @@ export default function LandingPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold mb-2">Smart Privacy Controls</h3>
+              <h3 className="text-xl font-semibold mb-2">Choose who can see a place</h3>
               <p className="text-muted-foreground">
-                Choose who sees your locations: public, followers only, or private. 
-                Public locations auto-delete after 24 hours for your safety.
+                Make a place public, followers only, or private. You can also share a private place with one person you search for. Public places expire on the schedule you set.
               </p>
             </CardContent>
           </Card>
@@ -209,10 +204,9 @@ export default function LandingPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold mb-2">Interactive Maps</h3>
+              <h3 className="text-xl font-semibold mb-2">Sellzone</h3>
               <p className="text-muted-foreground">
-                Powered by Google Maps, explore locations with satellite view, 
-                street view, and custom markers. Save routes and plan your journeys.
+                Pin an ad with a price, up to five photos, and contact links. People can bid, plan a buy, or plan an exchange. A free ad stays up for a week. It turns red on the last day, then leaves the map. You can post it again or pay to keep it up longer.
               </p>
             </CardContent>
           </Card>
@@ -225,10 +219,9 @@ export default function LandingPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold mb-2">Real-time Updates</h3>
+              <h3 className="text-xl font-semibold mb-2">Filter the map</h3>
               <p className="text-muted-foreground">
-                See location updates instantly. When your friends share new places, 
-                they appear on your map in real-time without refreshing.
+                Show or hide saved places, follower pins, private pins, and Sellzone ads. Search a country or pick a continent to see ads in that region only.
               </p>
             </CardContent>
           </Card>
@@ -241,10 +234,9 @@ export default function LandingPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold mb-2">Attach Links</h3>
+              <h3 className="text-xl font-semibold mb-2">Sign in your way</h3>
               <p className="text-muted-foreground">
-                Add URLs to your locations - link to reviews, booking sites, or 
-                your favorite articles about the place. Share more context.
+                Create an account with email, or continue with Google or Microsoft. Your name and photo come from the account you choose.
               </p>
             </CardContent>
           </Card>
@@ -257,10 +249,9 @@ export default function LandingPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z" />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold mb-2">Mobile Responsive</h3>
+              <h3 className="text-xl font-semibold mb-2">Notices</h3>
               <p className="text-muted-foreground">
-                Access your maps anywhere. MapSocial works seamlessly on desktop, 
-                tablet, and mobile devices with touch-optimized controls.
+                The seller gets a bell notice when someone bids. The bidder is told when a bid is accepted. Owners and interested people are warned before an ad expires. Email is sent when it is turned on.
               </p>
             </CardContent>
           </Card>
@@ -271,9 +262,9 @@ export default function LandingPage() {
       <section id="how-it-works" className="container mx-auto px-4 py-20">
         <div className="text-center mb-16">
           <Badge variant="secondary" className="mb-4">How It Works</Badge>
-          <h2 className="text-4xl font-bold mb-4">Get Started in 3 Simple Steps</h2>
+          <h2 className="text-4xl font-bold mb-4">Get started in three steps</h2>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Start sharing your favorite places in minutes
+            Open an account, put something on the map, and decide who can see it.
           </p>
         </div>
 
@@ -282,9 +273,9 @@ export default function LandingPage() {
             <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-full flex items-center justify-center mx-auto mb-6 text-white text-2xl font-bold shadow-lg">
               1
             </div>
-            <h3 className="text-xl font-semibold mb-3">Create Account</h3>
+            <h3 className="text-xl font-semibold mb-3">Create an account</h3>
             <p className="text-muted-foreground">
-              Sign up with email in seconds. No credit card required. Start with a free account.
+              Sign up with email, Google, or Microsoft. A free account is enough to save places and post an ad.
             </p>
           </div>
 
@@ -292,9 +283,9 @@ export default function LandingPage() {
             <div className="w-16 h-16 bg-gradient-to-br from-purple-500 to-purple-600 rounded-full flex items-center justify-center mx-auto mb-6 text-white text-2xl font-bold shadow-lg">
               2
             </div>
-            <h3 className="text-xl font-semibold mb-3">Add Locations</h3>
+            <h3 className="text-xl font-semibold mb-3">Add a place or an ad</h3>
             <p className="text-muted-foreground">
-              Click on the map or search for places. Add names, descriptions, and links to your spots.
+              Drop a pin for a place, or publish a Sellzone ad with photos, a price, and how people can reach you.
             </p>
           </div>
 
@@ -302,9 +293,9 @@ export default function LandingPage() {
             <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-green-600 rounded-full flex items-center justify-center mx-auto mb-6 text-white text-2xl font-bold shadow-lg">
               3
             </div>
-            <h3 className="text-xl font-semibold mb-3">Share & Explore</h3>
+            <h3 className="text-xl font-semibold mb-3">Filter, follow, and respond</h3>
             <p className="text-muted-foreground">
-              Share with friends, follow others, and discover amazing places from your community.
+              Follow people, filter pins by place or country, and bid, buy, or exchange on an ad you want.
             </p>
           </div>
         </div>
@@ -331,9 +322,9 @@ export default function LandingPage() {
                     </svg>
                   </div>
                   <div>
-                    <h3 className="font-semibold mb-2">24-Hour Auto-Deletion</h3>
+                    <h3 className="font-semibold mb-2">Places and ads expire</h3>
                     <p className="text-sm text-muted-foreground">
-                      Public locations automatically delete after 24 hours, protecting your privacy and preventing data accumulation.
+                      A public place comes down when the time you set is over. A Sellzone ad stays on the map for a week unless you extend it.
                     </p>
                   </div>
                 </div>
@@ -350,9 +341,9 @@ export default function LandingPage() {
                     </svg>
                   </div>
                   <div>
-                    <h3 className="font-semibold mb-2">Granular Visibility</h3>
+                    <h3 className="font-semibold mb-2">Share with the right people</h3>
                     <p className="text-sm text-muted-foreground">
-                      Control exactly who sees each location: keep it private, share with followers, or make it public.
+                      Keep a place private, show it to followers, make it public, or share it with one person.
                     </p>
                   </div>
                 </div>
@@ -368,9 +359,9 @@ export default function LandingPage() {
                     </svg>
                   </div>
                   <div>
-                    <h3 className="font-semibold mb-2">Secure Authentication</h3>
+                    <h3 className="font-semibold mb-2">Email, Google, or Microsoft</h3>
                     <p className="text-sm text-muted-foreground">
-                      Powered by Supabase with row-level security, JWT tokens, and encrypted connections.
+                      Sign in with a password or with Google or Microsoft. You can sign out on your profile whenever you want.
                     </p>
                   </div>
                 </div>
@@ -386,9 +377,9 @@ export default function LandingPage() {
                     </svg>
                   </div>
                   <div>
-                    <h3 className="font-semibold mb-2">GDPR Compliant</h3>
+                    <h3 className="font-semibold mb-2">Terms and privacy</h3>
                     <p className="text-sm text-muted-foreground">
-                      Built with privacy regulations in mind. Delete your account and data anytime.
+                      Read the terms and privacy policy before you continue. To close an account, email us and an administrator deletes it.
                     </p>
                   </div>
                 </div>
@@ -435,8 +426,7 @@ export default function LandingPage() {
           <CardContent className="py-16 text-center">
             <h2 className="text-4xl font-bold mb-4">Ready to Start Mapping?</h2>
             <p className="text-xl mb-8 opacity-90 max-w-2xl mx-auto">
-              Join hundreds of users sharing and discovering amazing locations. 
-              Get started for free today.
+              Save a place, follow someone, or post a Sellzone ad. A free account is enough to start.
             </p>
             <div className="flex flex-wrap gap-4 justify-center">
               <Link href="/signup">
@@ -463,15 +453,11 @@ export default function LandingPage() {
           <div className="grid md:grid-cols-4 gap-8">
             <div>
               <div className="flex items-center gap-2 mb-4">
-                <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-                  <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                  </svg>
-                </div>
+                <BrandMark className="h-8 w-8" />
                 <span className="text-lg font-bold">MapSocial</span>
               </div>
               <p className="text-sm text-muted-foreground">
-                Share your favorite places safely and discover new locations from your community.
+                Save places, follow people, and post Sellzone ads on the map.
               </p>
             </div>
 
@@ -482,6 +468,7 @@ export default function LandingPage() {
                 <li><Link href="#how-it-works" className="hover:text-foreground transition-colors">How It Works</Link></li>
                 <li><Link href="#privacy" className="hover:text-foreground transition-colors">Privacy</Link></li>
                 <li><Link href="/explore" className="hover:text-foreground transition-colors">Explore</Link></li>
+                <li><Link href="/sellzone" className="hover:text-foreground transition-colors">Sellzone</Link></li>
               </ul>
             </div>
 

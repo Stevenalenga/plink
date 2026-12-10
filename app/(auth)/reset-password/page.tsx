@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
-import { MapPin } from "lucide-react"
+import { BrandMark } from "@/components/brand-mark"
 import { supabase } from "@/lib/supabase" // Assuming supabase client is exported here
 
 export default function ResetPasswordPage() {
@@ -87,9 +87,7 @@ export default function ResetPasswordPage() {
       <div className="container flex items-center justify-center min-h-[calc(100vh-4rem)] py-8">
         <Card className="w-full max-w-md">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-destructive flex items-center justify-center">
-              <MapPin className="h-6 w-6 text-destructive-foreground" />
-            </div>
+            <BrandMark className="mx-auto mb-4 h-12 w-12" />
             <CardTitle className="text-2xl">Reset Link Invalid</CardTitle>
             <CardDescription>The password reset link is invalid or has expired.</CardDescription>
           </CardHeader>
@@ -107,9 +105,7 @@ export default function ResetPasswordPage() {
     <div className="container flex items-center justify-center min-h-[calc(100vh-4rem)] py-8">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-primary flex items-center justify-center">
-            <MapPin className="h-6 w-6 text-primary-foreground" />
-          </div>
+          <BrandMark className="mx-auto mb-4 h-12 w-12" />
           <CardTitle className="text-2xl">Reset Your Password</CardTitle>
           <CardDescription>Enter your new password below</CardDescription>
         </CardHeader>
