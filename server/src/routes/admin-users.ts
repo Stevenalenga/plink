@@ -163,6 +163,29 @@ export async function handleAdminUserDelete(request: Request, userId: string): P
   }
 }
 
+export async function handleAdminUserSuspend(request: Request, userId: string): Promise<Response> {
+  try {
+    const caller = await requireSuperAdmin(request)
+    if (caller instanceof Response) return caller
+    if (caller.user.id === userId) {
+      return json({ error: 'You cannot suspend your own account' }, 400)
+    }
+
+    const admin = requireServiceRole()
+    if (admin instanceof Response) return admin
+
+    const body = await request.json().catch(() => ({})) as { suspended?: unknown }
+    const suspended = body.suspended !== false
+    const { error } = await admin.auth.admin.updateUserById(userId, {
+      ban_duration: suspended ? '876000h' : 'none',
+    })
+    if (error) return json({ error: error.message }, 400)
+    return json({ success: true, suspended })
+  } catch (error) {
+    return json({ error: errorMessage(error) }, 500)
+  }
+}
+
 export async function handleAdminUserRevoke(request: Request, userId: string): Promise<Response> {
   try {
     const caller = await requireSuperAdmin(request)

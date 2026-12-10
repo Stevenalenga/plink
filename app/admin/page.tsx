@@ -1,10 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { Shield } from "lucide-react"
-import { supabase } from "@/lib/supabase"
 import { isSuperAdminEmail } from "@/lib/admin"
 import { useUser } from "@/hooks/use-user"
 import { Button } from "@/components/ui/button"
@@ -12,8 +11,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+type Owner = { name?: string | null; email?: string | null } | Array<{ name?: string | null; email?: string | null }> | null
 
 type AdminUser = {
   id: string
@@ -21,6 +24,7 @@ type AdminUser = {
   email: string | null
   created_at: string
   last_sign_in_at: string | null
+  banned_until: string | null
   role: string | null
 }
 
@@ -28,19 +32,45 @@ type LocationRow = {
   id: string
   name: string
   visibility: string
+  lat: number
+  lng: number
   created_at: string
+  expires_at: string | null
+  users: Owner
 }
 
-type RouteRow = {
+type ProductRow = {
   id: string
-  name: string
+  title: string
+  status: string
   visibility: string
+  price: number | null
+  currency: string
+  expires_at: string
   created_at: string
+  users: Owner
+}
+
+type NoticeRow = {
+  id: string
+  created_at: string
+  message: string
+  users: Owner
 }
 
 function formatWhen(value: string | null) {
   if (!value) return "—"
   return new Date(value).toLocaleString()
+}
+
+function ownerLabel(owner: Owner) {
+  const person = Array.isArray(owner) ? owner[0] : owner
+  return person?.name || person?.email || "—"
+}
+
+function isSuspended(value: string | null) {
+  if (!value) return false
+  return new Date(value).getTime() > Date.now()
 }
 
 async function adminRequest(path: string, token: string, init?: RequestInit) {
@@ -63,15 +93,23 @@ export default function AdminPage() {
   const router = useRouter()
   const [profiles, setProfiles] = useState<AdminUser[]>([])
   const [locations, setLocations] = useState<LocationRow[]>([])
-  const [routes, setRoutes] = useState<RouteRow[]>([])
-  const [counts, setCounts] = useState({ users: 0, locations: 0, routes: 0 })
+  const [products, setProducts] = useState<ProductRow[]>([])
+  const [notices, setNotices] = useState<NoticeRow[]>([])
+  const [counts, setCounts] = useState({ users: 0, locations: 0, ads: 0 })
   const [loadError, setLoadError] = useState("")
   const [actionError, setActionError] = useState("")
+  const [actionNote, setActionNote] = useState("")
   const [ready, setReady] = useState(false)
   const [editing, setEditing] = useState<AdminUser | null>(null)
   const [editName, setEditName] = useState("")
   const [editEmail, setEditEmail] = useState("")
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [userQuery, setUserQuery] = useState("")
+  const [locationQuery, setLocationQuery] = useState("")
+  const [adQuery, setAdQuery] = useState("")
+  const [notice, setNotice] = useState("")
+  const [noticeUserId, setNoticeUserId] = useState("all")
+  const [sendingNotice, setSendingNotice] = useState(false)
 
   useEffect(() => {
     if (isLoading) return
@@ -82,65 +120,69 @@ export default function AdminPage() {
     setReady(true)
   }, [isAuthenticated, isLoading, user, router])
 
-  useEffect(() => {
-    if (!ready) return
+  const load = async (token: string) => {
+    setLoadError("")
+    const [usersResult, locationsResult, productsResult, noticesResult] = await Promise.all([
+      adminRequest("/api/admin/users", token).catch((error: Error) => error),
+      adminRequest("/api/admin/locations", token).catch((error: Error) => error),
+      adminRequest("/api/admin/products", token).catch((error: Error) => error),
+      adminRequest("/api/admin/notices", token).catch((error: Error) => error),
+    ])
 
-    const load = async () => {
-      setLoadError("")
-      const token = session?.access_token
-      const [usersResult, locationsResult, routesResult, locationCount, routeCount] = await Promise.all([
-        token
-          ? fetch("/api/admin/users", { headers: { Authorization: `Bearer ${token}` } })
-          : Promise.resolve(null),
-        supabase.from("locations").select("id, name, visibility, created_at").order("created_at", { ascending: false }).limit(20),
-        supabase.from("routes").select("id, name, visibility, created_at").order("created_at", { ascending: false }).limit(20),
-        supabase.from("locations").select("*", { count: "exact", head: true }),
-        supabase.from("routes").select("*", { count: "exact", head: true }),
-      ])
-
-      let userCount = 0
-      if (!usersResult) {
-        setLoadError("Missing admin session")
-      } else if (!usersResult.ok) {
-        const body = await usersResult.json().catch(() => ({}))
-        setLoadError(typeof body.error === "string" ? body.error : "Failed to load users")
-      } else {
-        const users = (await usersResult.json()) as AdminUser[]
-        setProfiles(users)
-        userCount = users.length
-      }
-
-      if (locationsResult.error) setLoadError(locationsResult.error.message)
-      else setLocations(locationsResult.data || [])
-
-      if (routesResult.error) setLoadError(routesResult.error.message)
-      else setRoutes(routesResult.data || [])
-
-      setCounts({
-        users: userCount,
-        locations: locationCount.count || 0,
-        routes: routeCount.count || 0,
-      })
+    if (usersResult instanceof Error) setLoadError(usersResult.message)
+    else {
+      const users = usersResult as AdminUser[]
+      setProfiles(users)
+      setCounts((current) => ({ ...current, users: users.length }))
     }
 
-    load()
+    if (locationsResult instanceof Error) setLoadError(locationsResult.message)
+    else {
+      setLocations(locationsResult.locations || [])
+      setCounts((current) => ({ ...current, locations: locationsResult.total || 0 }))
+    }
+
+    if (productsResult instanceof Error) setLoadError(productsResult.message)
+    else {
+      setProducts(productsResult.products || [])
+      setCounts((current) => ({ ...current, ads: productsResult.total || 0 }))
+    }
+
+    if (!(noticesResult instanceof Error)) setNotices(noticesResult.notices || [])
+  }
+
+  useEffect(() => {
+    if (!ready || !session?.access_token) return
+    load(session.access_token)
   }, [ready, session?.access_token])
+
+  const filteredUsers = useMemo(() => {
+    const query = userQuery.trim().toLowerCase()
+    if (!query) return profiles
+    return profiles.filter((profile) => `${profile.name || ""} ${profile.email || ""}`.toLowerCase().includes(query))
+  }, [profiles, userQuery])
+
+  const filteredLocations = useMemo(() => {
+    const query = locationQuery.trim().toLowerCase()
+    if (!query) return locations
+    return locations.filter((location) => `${location.name} ${ownerLabel(location.users)} ${location.visibility}`.toLowerCase().includes(query))
+  }, [locations, locationQuery])
+
+  const filteredAds = useMemo(() => {
+    const query = adQuery.trim().toLowerCase()
+    if (!query) return products
+    return products.filter((product) => `${product.title} ${ownerLabel(product.users)} ${product.status}`.toLowerCase().includes(query))
+  }, [products, adQuery])
 
   const runAction = async (id: string, path: string, init: RequestInit, confirmMessage: string) => {
     if (!session?.access_token) return
     if (!window.confirm(confirmMessage)) return
     setActionError("")
+    setActionNote("")
     setBusyId(id)
     try {
       await adminRequest(path, session.access_token, init)
-      const response = await fetch("/api/admin/users", {
-        headers: { Authorization: `Bearer ${session.access_token}` },
-      })
-      if (response.ok) {
-        const users = (await response.json()) as AdminUser[]
-        setProfiles(users)
-        setCounts((current) => ({ ...current, users: users.length }))
-      }
+      await load(session.access_token)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Request failed")
     } finally {
@@ -164,16 +206,35 @@ export default function AdminPage() {
         method: "PATCH",
         body: JSON.stringify({ name: editName, email: editEmail }),
       })
-      setProfiles((current) =>
-        current.map((profile) =>
-          profile.id === editing.id ? { ...profile, name: editName.trim(), email: editEmail.trim().toLowerCase() } : profile
-        )
-      )
       setEditing(null)
+      await load(session.access_token)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Request failed")
     } finally {
       setBusyId(null)
+    }
+  }
+
+  const sendNotice = async () => {
+    if (!session?.access_token) return
+    setActionError("")
+    setActionNote("")
+    setSendingNotice(true)
+    try {
+      const result = await adminRequest("/api/admin/notices", session.access_token, {
+        method: "POST",
+        body: JSON.stringify({
+          message: notice,
+          userId: noticeUserId === "all" ? undefined : noticeUserId,
+        }),
+      })
+      setNotice("")
+      setActionNote(`Sent to ${result.sent} notification bell${result.sent === 1 ? "" : "s"}. Emails delivered: ${result.emailed}.`)
+      await load(session.access_token)
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Request failed")
+    } finally {
+      setSendingNotice(false)
     }
   }
 
@@ -193,13 +254,13 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen bg-muted/30">
       <header className="border-b bg-background">
-        <div className="container flex h-16 items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
+          <div className="flex items-center gap-3">
             <Shield className="h-5 w-5 text-primary" />
-            <span className="font-semibold">Plink admin</span>
+            <span className="text-lg font-semibold">MYMAPS admin</span>
             <Badge variant="secondary">Super admin</Badge>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <Button variant="outline" size="sm" asChild>
               <Link href="/map">Open map</Link>
             </Button>
@@ -210,120 +271,338 @@ export default function AdminPage() {
         </div>
       </header>
 
-      <main className="container space-y-6 py-8">
-        <div>
-          <h1 className="text-2xl font-semibold">Overview</h1>
-          <p className="text-sm text-muted-foreground">{user?.email}</p>
+      <main className="mx-auto w-full max-w-6xl space-y-8 px-6 py-10">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-semibold">Manage the app</h1>
+          <p className="text-sm text-muted-foreground">
+            Signed in as {user?.email}. Use these tools to correct accounts, remove content, and tell people about a change.
+          </p>
         </div>
 
         {loadError ? <p className="text-sm text-destructive">{loadError}</p> : null}
         {actionError ? <p className="text-sm text-destructive">{actionError}</p> : null}
+        {actionNote ? <p className="text-sm text-foreground">{actionNote}</p> : null}
 
         <div className="grid gap-4 md:grid-cols-3">
           <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Users</CardDescription>
-              <CardTitle className="text-3xl">{counts.users}</CardTitle>
+            <CardHeader className="space-y-2 p-6">
+              <CardDescription>People</CardDescription>
+              <CardTitle className="text-4xl">{counts.users}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Visible locations</CardDescription>
-              <CardTitle className="text-3xl">{counts.locations}</CardTitle>
+            <CardHeader className="space-y-2 p-6">
+              <CardDescription>Saved places</CardDescription>
+              <CardTitle className="text-4xl">{counts.locations}</CardTitle>
             </CardHeader>
           </Card>
           <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Visible routes</CardDescription>
-              <CardTitle className="text-3xl">{counts.routes}</CardTitle>
+            <CardHeader className="space-y-2 p-6">
+              <CardDescription>Sellzone ads</CardDescription>
+              <CardTitle className="text-4xl">{counts.ads}</CardTitle>
             </CardHeader>
           </Card>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Users</CardTitle>
-            <CardDescription>Update details, revoke sessions, or delete an account.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Last sign-in</TableHead>
-                  <TableHead>Joined</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {profiles.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-muted-foreground">
-                      No users yet.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  profiles.map((profile) => {
-                    const isSelf = profile.id === user?.id
-                    const busy = busyId === profile.id
-                    return (
-                      <TableRow key={profile.id}>
-                        <TableCell>{profile.name || "—"}</TableCell>
-                        <TableCell>{profile.email || "—"}</TableCell>
-                        <TableCell>{profile.role || (isSuperAdminEmail(profile.email) ? "super_admin" : "user")}</TableCell>
-                        <TableCell>{formatWhen(profile.last_sign_in_at)}</TableCell>
-                        <TableCell>{formatWhen(profile.created_at)}</TableCell>
-                        <TableCell className="space-x-2 text-right">
-                          <Button variant="outline" size="sm" disabled={busy} onClick={() => openEdit(profile)}>
-                            Edit
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={busy || isSelf}
-                            onClick={() =>
-                              runAction(
+        <Tabs defaultValue="people" className="space-y-6">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 md:grid-cols-4">
+            <TabsTrigger value="people" className="px-4 py-2">People</TabsTrigger>
+            <TabsTrigger value="places" className="px-4 py-2">Places</TabsTrigger>
+            <TabsTrigger value="ads" className="px-4 py-2">Ads</TabsTrigger>
+            <TabsTrigger value="notices" className="px-4 py-2">Notices</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="people">
+            <Card>
+              <CardHeader className="space-y-3 p-6">
+                <CardTitle>People</CardTitle>
+                <CardDescription>
+                  Correct a name or email when someone asks. Revoke sessions after a security concern. Suspend an account that breaks the terms. Delete an account when someone asks for their data to be removed.
+                </CardDescription>
+                <Input value={userQuery} onChange={(event) => setUserQuery(event.target.value)} placeholder="Search name or email" />
+              </CardHeader>
+              <CardContent className="px-6 pb-6">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-4">Name</TableHead>
+                      <TableHead className="px-4">Email</TableHead>
+                      <TableHead className="px-4">Role</TableHead>
+                      <TableHead className="px-4">Status</TableHead>
+                      <TableHead className="px-4">Last sign-in</TableHead>
+                      <TableHead className="px-4 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredUsers.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="px-4 text-muted-foreground">No matching people.</TableCell>
+                      </TableRow>
+                    ) : filteredUsers.map((profile) => {
+                      const isSelf = profile.id === user?.id
+                      const busy = busyId === profile.id
+                      const suspended = isSuspended(profile.banned_until)
+                      return (
+                        <TableRow key={profile.id}>
+                          <TableCell className="px-4 py-4">{profile.name || "—"}</TableCell>
+                          <TableCell className="px-4 py-4">{profile.email || "—"}</TableCell>
+                          <TableCell className="px-4 py-4">{profile.role || "user"}</TableCell>
+                          <TableCell className="px-4 py-4">{suspended ? "Suspended" : "Active"}</TableCell>
+                          <TableCell className="px-4 py-4">{formatWhen(profile.last_sign_in_at)}</TableCell>
+                          <TableCell className="space-x-2 px-4 py-4 text-right">
+                            <Button variant="outline" size="sm" disabled={busy} onClick={() => openEdit(profile)}>Edit</Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy || isSelf}
+                              onClick={() => runAction(
                                 profile.id,
                                 `/api/admin/users/${profile.id}/revoke`,
                                 { method: "POST" },
-                                `Revoke all sessions for ${profile.email || "this user"}? They will be signed out.`
-                              )
-                            }
-                          >
-                            Revoke
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            disabled={busy || isSelf}
-                            onClick={() =>
-                              runAction(
+                                `Sign ${profile.email || "this person"} out of every device?`
+                              )}
+                            >
+                              Sign out
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy || isSelf}
+                              onClick={() => runAction(
+                                profile.id,
+                                `/api/admin/users/${profile.id}/suspend`,
+                                { method: "POST", body: JSON.stringify({ suspended: !suspended }) },
+                                suspended
+                                  ? `Restore ${profile.email || "this person"}?`
+                                  : `Suspend ${profile.email || "this person"}? They will not be able to sign in.`
+                              )}
+                            >
+                              {suspended ? "Restore" : "Suspend"}
+                            </Button>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={busy || isSelf}
+                              onClick={() => runAction(
                                 profile.id,
                                 `/api/admin/users/${profile.id}`,
                                 { method: "DELETE" },
-                                `Delete ${profile.email || "this user"}? Their locations and routes will be removed.`
-                              )
-                            }
-                          >
-                            Delete
-                          </Button>
-                        </TableCell>
+                                `Delete ${profile.email || "this person"} and their places, ads, and messages? This follows a deletion request.`
+                              )}
+                            >
+                              Delete
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="places">
+            <Card>
+              <CardHeader className="space-y-3 p-6">
+                <CardTitle>Places</CardTitle>
+                <CardDescription>
+                  Make a place private when it should not be public. Delete a place that breaks the terms or exposes someone without permission.
+                </CardDescription>
+                <Input value={locationQuery} onChange={(event) => setLocationQuery(event.target.value)} placeholder="Search place, owner, or visibility" />
+              </CardHeader>
+              <CardContent className="px-6 pb-6">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-4">Place</TableHead>
+                      <TableHead className="px-4">Owner</TableHead>
+                      <TableHead className="px-4">Visibility</TableHead>
+                      <TableHead className="px-4">Created</TableHead>
+                      <TableHead className="px-4 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredLocations.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="px-4 text-muted-foreground">No matching places.</TableCell>
                       </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                    ) : filteredLocations.map((location) => {
+                      const busy = busyId === location.id
+                      return (
+                        <TableRow key={location.id}>
+                          <TableCell className="px-4 py-4">{location.name}</TableCell>
+                          <TableCell className="px-4 py-4">{ownerLabel(location.users)}</TableCell>
+                          <TableCell className="px-4 py-4">{location.visibility}</TableCell>
+                          <TableCell className="px-4 py-4">{formatWhen(location.created_at)}</TableCell>
+                          <TableCell className="space-x-2 px-4 py-4 text-right">
+                            {location.visibility !== "private" ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={busy}
+                                onClick={() => runAction(
+                                  location.id,
+                                  `/api/admin/locations/${location.id}`,
+                                  { method: "PATCH", body: JSON.stringify({ visibility: "private" }) },
+                                  `Make "${location.name}" private so only the owner can see it?`
+                                )}
+                              >
+                                Make private
+                              </Button>
+                            ) : null}
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => runAction(
+                                location.id,
+                                `/api/admin/locations/${location.id}`,
+                                { method: "DELETE" },
+                                `Delete "${location.name}"? This removes it for everyone.`
+                              )}
+                            >
+                              Delete
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="ads">
+            <Card>
+              <CardHeader className="space-y-3 p-6">
+                <CardTitle>Sellzone ads</CardTitle>
+                <CardDescription>
+                  Remove an ad that breaks the terms, lists something unsafe, or should no longer be shown. Bids and messages on that ad are removed with it.
+                </CardDescription>
+                <Input value={adQuery} onChange={(event) => setAdQuery(event.target.value)} placeholder="Search title, owner, or status" />
+              </CardHeader>
+              <CardContent className="px-6 pb-6">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-4">Ad</TableHead>
+                      <TableHead className="px-4">Owner</TableHead>
+                      <TableHead className="px-4">Status</TableHead>
+                      <TableHead className="px-4">Visibility</TableHead>
+                      <TableHead className="px-4">Ends</TableHead>
+                      <TableHead className="px-4 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredAds.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="px-4 text-muted-foreground">No matching ads.</TableCell>
+                      </TableRow>
+                    ) : filteredAds.map((product) => {
+                      const busy = busyId === product.id
+                      return (
+                        <TableRow key={product.id}>
+                          <TableCell className="px-4 py-4">
+                            <Link href={`/sellzone/${product.id}`} className="underline underline-offset-4">{product.title}</Link>
+                          </TableCell>
+                          <TableCell className="px-4 py-4">{ownerLabel(product.users)}</TableCell>
+                          <TableCell className="px-4 py-4">{product.status}</TableCell>
+                          <TableCell className="px-4 py-4">{product.visibility}</TableCell>
+                          <TableCell className="px-4 py-4">{formatWhen(product.expires_at)}</TableCell>
+                          <TableCell className="px-4 py-4 text-right">
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => runAction(
+                                product.id,
+                                `/api/admin/products/${product.id}`,
+                                { method: "DELETE" },
+                                `Remove the ad "${product.title}"?`
+                              )}
+                            >
+                              Remove
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="notices">
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+              <Card>
+                <CardHeader className="space-y-3 p-6">
+                  <CardTitle>Send a notice</CardTitle>
+                  <CardDescription>
+                    Use this for a security alert, a privacy update, or a change to the terms. It appears in each person’s notification bell. Email is delivered only when email sending is configured.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 px-6 pb-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="notice-audience">Send to</Label>
+                    <select
+                      id="notice-audience"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      value={noticeUserId}
+                      onChange={(event) => setNoticeUserId(event.target.value)}
+                    >
+                      <option value="all">Everyone</option>
+                      {profiles.map((profile) => (
+                        <option key={profile.id} value={profile.id}>
+                          {profile.name || profile.email || profile.id}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="notice-message">Message</Label>
+                    <Textarea
+                      id="notice-message"
+                      value={notice}
+                      onChange={(event) => setNotice(event.target.value)}
+                      placeholder="The privacy policy was updated. Please read it before you continue."
+                      className="min-h-32"
+                    />
+                  </div>
+                  <Button onClick={sendNotice} disabled={sendingNotice || notice.trim().length < 3}>
+                    {sendingNotice ? "Sending..." : "Send notice"}
+                  </Button>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="space-y-3 p-6">
+                  <CardTitle>Recent notices</CardTitle>
+                  <CardDescription>The latest messages sent from this screen.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 px-6 pb-6">
+                  {notices.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No admin notices yet.</p>
+                  ) : notices.map((item) => (
+                    <div key={item.id} className="space-y-1 border-b pb-4 last:border-0">
+                      <p className="text-sm">{item.message}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {ownerLabel(item.users)} · {formatWhen(item.created_at)}
+                      </p>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
+        </Tabs>
 
         <Dialog open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null) }}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Edit user</DialogTitle>
-              <DialogDescription>Changes apply to the auth account and the profile.</DialogDescription>
+              <DialogTitle>Correct this account</DialogTitle>
+              <DialogDescription>Updates the sign-in account and the profile name shown in the app.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <div className="space-y-2">
@@ -341,78 +620,6 @@ export default function AdminPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Locations</CardTitle>
-              <CardDescription>Locations this account is allowed to read.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Visibility</TableHead>
-                    <TableHead>Created</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {locations.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={3} className="text-muted-foreground">
-                        None visible.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    locations.map((location) => (
-                      <TableRow key={location.id}>
-                        <TableCell>{location.name}</TableCell>
-                        <TableCell>{location.visibility}</TableCell>
-                        <TableCell>{formatWhen(location.created_at)}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Routes</CardTitle>
-              <CardDescription>Routes this account is allowed to read.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Visibility</TableHead>
-                    <TableHead>Created</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {routes.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={3} className="text-muted-foreground">
-                        None visible.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    routes.map((route) => (
-                      <TableRow key={route.id}>
-                        <TableCell>{route.name}</TableCell>
-                        <TableCell>{route.visibility}</TableCell>
-                        <TableCell>{formatWhen(route.created_at)}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </div>
       </main>
     </div>
   )

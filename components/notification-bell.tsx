@@ -17,6 +17,11 @@ type Notice = {
 }
 
 function noticeText(item: Notice) {
+  if (item.kind.startsWith("admin_notice:")) {
+    const rest = item.kind.slice("admin_notice:".length)
+    const split = rest.indexOf(":")
+    return split < 0 ? rest : rest.slice(split + 1)
+  }
   const title = Array.isArray(item.products) ? item.products[0]?.title : item.products?.title
   const name = title ? `"${title}"` : "an ad"
   if (item.kind.startsWith("bid_received")) return `You received a bid on ${name}.`
@@ -72,11 +77,11 @@ export function NotificationBell() {
             items.map((item) => (
               <Link
                 key={item.id}
-                href={item.product_id ? `/sellzone/${item.product_id}` : "/sellzone/mine"}
+                href={item.kind.startsWith("admin_notice:") ? "/map" : item.product_id ? `/sellzone/${item.product_id}` : "/sellzone/mine"}
                 className="block rounded px-2 py-2 text-sm hover:bg-muted"
                 onClick={() => { if (!item.read_at) markRead(item.id); setOpen(false) }}
               >
-                <span className={item.read_at ? "text-muted-foreground" : "font-medium"}>
+                <span className={`block whitespace-normal ${item.read_at ? "text-muted-foreground" : "font-medium"}`}>
                   {noticeText(item)}
                 </span>
               </Link>

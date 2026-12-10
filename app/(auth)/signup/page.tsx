@@ -42,8 +42,8 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="container flex items-center justify-center min-h-screen py-8">
-      <div className="w-full max-w-md">
+    <div className="flex min-h-screen w-full items-center justify-center px-4 py-8">
+      <div className="mx-auto w-full max-w-md">
         {/* Back to Home Button */}
         <div className="mb-4">
           <Link href="/landing">
@@ -118,11 +118,11 @@ export default function SignupPage() {
           </p>
           <p className="text-center text-sm text-muted-foreground mt-2">
             By signing up, you agree to our{" "}
-            <Link href="#" className="underline underline-offset-4 hover:text-primary">
+            <Link href="/terms" className="underline underline-offset-4 hover:text-primary">
               Terms of Service
             </Link>{" "}
             and{" "}
-            <Link href="#" className="underline underline-offset-4 hover:text-primary">
+            <Link href="/privacy-policy" className="underline underline-offset-4 hover:text-primary">
               Privacy Policy
             </Link>
             .

@@ -1,6 +1,15 @@
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { handleAdminUserDelete, handleAdminUserPatch, handleAdminUserRevoke, handleAdminUsersGet } from './routes/admin-users'
+import { handleAdminUserDelete, handleAdminUserPatch, handleAdminUserRevoke, handleAdminUserSuspend, handleAdminUsersGet } from './routes/admin-users'
+import {
+  handleAdminLocationDelete,
+  handleAdminLocationPatch,
+  handleAdminLocationsGet,
+  handleAdminNoticesGet,
+  handleAdminNoticesPost,
+  handleAdminProductDelete,
+  handleAdminProductsGet,
+} from './routes/admin-manage'
 import { handleNotificationPatch, handleNotificationsGet } from './routes/notifications'
 import { handlePaystackWebhook } from './routes/paystack'
 import {
@@ -44,6 +53,14 @@ app.get('/api/admin/users', (c) => handleAdminUsersGet(c.req.raw))
 app.patch('/api/admin/users/:id', (c) => handleAdminUserPatch(c.req.raw, c.req.param('id')))
 app.delete('/api/admin/users/:id', (c) => handleAdminUserDelete(c.req.raw, c.req.param('id')))
 app.post('/api/admin/users/:id/revoke', (c) => handleAdminUserRevoke(c.req.raw, c.req.param('id')))
+app.post('/api/admin/users/:id/suspend', (c) => handleAdminUserSuspend(c.req.raw, c.req.param('id')))
+app.get('/api/admin/locations', (c) => handleAdminLocationsGet(c.req.raw))
+app.patch('/api/admin/locations/:id', (c) => handleAdminLocationPatch(c.req.raw, c.req.param('id')))
+app.delete('/api/admin/locations/:id', (c) => handleAdminLocationDelete(c.req.raw, c.req.param('id')))
+app.get('/api/admin/products', (c) => handleAdminProductsGet(c.req.raw))
+app.delete('/api/admin/products/:id', (c) => handleAdminProductDelete(c.req.raw, c.req.param('id')))
+app.get('/api/admin/notices', (c) => handleAdminNoticesGet(c.req.raw))
+app.post('/api/admin/notices', (c) => handleAdminNoticesPost(c.req.raw))
 
 app.get('/api/products', (c) => handleProductsGet(c.req.raw))
 app.post('/api/products', (c) => handleProductsPost(c.req.raw))
