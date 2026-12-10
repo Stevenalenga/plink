@@ -2,8 +2,8 @@ import Link from "next/link"
 import { LegalPage, LegalSection } from "@/components/legal-page"
 
 export const metadata = {
-  title: "Terms of Service - MYMAPS",
-  description: "The terms that apply when you use MYMAPS.",
+  title: "Terms of Service - MapSocial",
+  description: "The terms that apply when you use MapSocial.",
 }
 
 export default function TermsPage() {
@@ -11,7 +11,7 @@ export default function TermsPage() {
     <LegalPage title="Terms of Service">
       <LegalSection title="Agreement">
         <p>
-          These terms apply to MYMAPS, the location-sharing and Sellzone service. By creating an account, signing in, or continuing to use MYMAPS, you agree to these terms and to the{" "}
+          These terms apply to MapSocial, the location-sharing and Sellzone service. By creating an account, signing in, or continuing to use MapSocial, you agree to these terms and to the{" "}
           <Link href="/privacy-policy" className="underline underline-offset-4 hover:text-foreground">
             Privacy Policy
           </Link>
@@ -22,7 +22,7 @@ export default function TermsPage() {
 
       <LegalSection title="The service">
         <p>
-          MYMAPS lets you save places, choose who can see them, follow other people, and publish Sellzone ads. Maps are shown with Google Maps. Accounts can be created with an email and password, or with Google or Microsoft.
+          MapSocial lets you save places, choose who can see them, follow other people, and publish Sellzone ads. Maps are shown with Google Maps. Accounts can be created with an email and password, or with Google or Microsoft.
         </p>
         <p>We may change, pause, or remove parts of the service. We will keep these terms available at this page.</p>
       </LegalSection>
@@ -51,13 +51,13 @@ export default function TermsPage() {
           A Sellzone ad is your offer to sell, receive bids, arrange a purchase, or arrange an exchange. You may add a description, a price, up to five images, and contact links. Ads are public or visible to followers, stay live for a limited time, and can be recreated when they end.
         </p>
         <p>
-          Bids, buy requests, exchange requests, and messages are between you and the other person. Accepting a response does not make MYMAPS a party to the sale, the meetup, or the exchange. Arrange payment and handover yourselves. Do not list anything illegal, stolen, or unsafe.
+          Bids, buy requests, exchange requests, and messages are between you and the other person. Accepting a response does not make MapSocial a party to the sale, the meetup, or the exchange. Arrange payment and handover yourselves. Do not list anything illegal, stolen, or unsafe.
         </p>
       </LegalSection>
 
       <LegalSection title="Payments">
         <p>
-          Extending an ad beyond the free period, when that option is offered, is paid through Paystack. The price and currency are shown before you pay. A payment extends the ad only after Paystack confirms it. MYMAPS does not store your card number.
+          Extending an ad beyond the free period, when that option is offered, is paid through Paystack. The price and currency are shown before you pay. A payment extends the ad only after Paystack confirms it. MapSocial does not store your card number.
         </p>
       </LegalSection>
 
@@ -75,19 +75,19 @@ export default function TermsPage() {
 
       <LegalSection title="Your content">
         <p>
-          You keep ownership of the places, ads, images, and messages you add. You give MYMAPS permission to store and display that content so the service can work, including showing a public or followers-only place or ad to the people allowed to see it.
+          You keep ownership of the places, ads, images, and messages you add. You give MapSocial permission to store and display that content so the service can work, including showing a public or followers-only place or ad to the people allowed to see it.
         </p>
       </LegalSection>
 
       <LegalSection title="Disclaimers">
         <p>
-          MYMAPS is provided as it is. Map locations, directions, and ad details can be wrong. We do not guarantee that a place, a person, or an item is safe, available, or as described. You are responsible for your own meetings and transactions.
+          MapSocial is provided as it is. Map locations, directions, and ad details can be wrong. We do not guarantee that a place, a person, or an item is safe, available, or as described. You are responsible for your own meetings and transactions.
         </p>
       </LegalSection>
 
       <LegalSection title="Changes">
         <p>
-          We may update these terms. The date at the top of this page will change when we do. Continuing to use MYMAPS after an update means you accept the updated terms.
+          We may update these terms. The date at the top of this page will change when we do. Continuing to use MapSocial after an update means you accept the updated terms.
         </p>
       </LegalSection>
 

@@ -19,7 +19,7 @@ export default function LandingPage() {
               </svg>
             </div>
             <span className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              MYMAPS
+              MapSocial
             </span>
           </div>
           <nav className="hidden md:flex gap-6">
@@ -259,7 +259,7 @@ export default function LandingPage() {
               </div>
               <h3 className="text-xl font-semibold mb-2">Mobile Responsive</h3>
               <p className="text-muted-foreground">
-                Access your maps anywhere. MYMAPS works seamlessly on desktop, 
+                Access your maps anywhere. MapSocial works seamlessly on desktop, 
                 tablet, and mobile devices with touch-optimized controls.
               </p>
             </CardContent>
@@ -468,7 +468,7 @@ export default function LandingPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                   </svg>
                 </div>
-                <span className="text-lg font-bold">MYMAPS</span>
+                <span className="text-lg font-bold">MapSocial</span>
               </div>
               <p className="text-sm text-muted-foreground">
                 Share your favorite places safely and discover new locations from your community.
@@ -507,7 +507,7 @@ export default function LandingPage() {
 
           <div className="border-t mt-12 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
             <p className="text-sm text-muted-foreground">
-              © 2025 MYMAPS. All rights reserved.
+              © 2025 MapSocial. All rights reserved.
             </p>
             <div className="flex gap-4">
               <Link href="https://github.com/Stevenalenga/MYMAPS" target="_blank" className="text-muted-foreground hover:text-foreground transition-colors">

@@ -66,7 +66,7 @@ export default function LoginPage() {
             <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-primary flex items-center justify-center">
               <MapPin className="h-6 w-6 text-primary-foreground" />
             </div>
-            <CardTitle className="text-2xl">Welcome to MYMAPS</CardTitle>
+            <CardTitle className="text-2xl">Welcome to MapSocial</CardTitle>
             <CardDescription>Sign in to your account</CardDescription>
           </CardHeader>
         <CardContent>

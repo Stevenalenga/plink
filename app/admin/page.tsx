@@ -257,7 +257,7 @@ export default function AdminPage() {
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
             <Shield className="h-5 w-5 text-primary" />
-            <span className="text-lg font-semibold">MYMAPS admin</span>
+            <span className="text-lg font-semibold">MapSocial admin</span>
             <Badge variant="secondary">Super admin</Badge>
           </div>
           <div className="flex items-center gap-3">

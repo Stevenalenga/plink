@@ -9,7 +9,7 @@ import { NEXT_PUBLIC_GOOGLE_MAPS_API_KEY } from "@/app/env"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata = {
-  title: "MYMAPS - Share and discover locations",
+  title: "MapSocial - Share and discover locations",
   description: "A social platform for sharing and discovering locations and routes with friends and followers",
   generator: 'v0.dev',
   icons: {

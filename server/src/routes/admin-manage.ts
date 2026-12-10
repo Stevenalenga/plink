@@ -162,7 +162,7 @@ export async function handleAdminNoticesPost(request: Request): Promise<Response
     let emailed = 0
     for (const person of recipients) {
       if (!person.email) continue
-      const sent = await sendEmail(person.email, 'A message from MYMAPS', message)
+      const sent = await sendEmail(person.email, 'A message from MapSocial', message)
       if (sent) emailed += 1
     }
 

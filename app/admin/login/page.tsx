@@ -64,7 +64,7 @@ export default function AdminLoginPage() {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary">
             <Shield className="h-6 w-6 text-primary-foreground" />
           </div>
-          <CardTitle className="text-2xl">Admin</CardTitle>
+          <CardTitle className="text-2xl">MapSocial admin</CardTitle>
           <CardDescription>Sign in with the super admin account.</CardDescription>
         </CardHeader>
         <CardContent>
