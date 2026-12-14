@@ -5,16 +5,41 @@ import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { ModeToggle } from "@/components/mode-toggle"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { LogIn } from "lucide-react"
+import { LogIn, MessageCircle } from "lucide-react"
 import { BrandMark } from "@/components/brand-mark"
 import { useUser } from "@/hooks/use-user"
 import { isSuperAdminEmail } from "@/lib/admin"
 import { personName } from "@/lib/person-name"
 import { NotificationBell } from "@/components/notification-bell"
+import { api } from "@/lib/api"
+import { useEffect, useState } from "react"
 
 export function Header() {
   const pathname = usePathname()
   const { user, isAuthenticated, isLoading } = useUser()
+  const [unreadMessages, setUnreadMessages] = useState(0)
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setUnreadMessages(0)
+      return
+    }
+    let cancelled = false
+    const load = async () => {
+      try {
+        const data = await api("/api/conversations")
+        if (!cancelled) setUnreadMessages(data.unread || 0)
+      } catch {
+        if (!cancelled) setUnreadMessages(0)
+      }
+    }
+    load()
+    const interval = window.setInterval(load, 30000)
+    return () => {
+      cancelled = true
+      window.clearInterval(interval)
+    }
+  }, [isAuthenticated])
 
   return (
     <header className="border-b">
@@ -62,6 +87,18 @@ export function Header() {
           ) : null}
         </nav>
         <div className="flex items-center gap-4">
+          {isAuthenticated ? (
+            <Button asChild variant="ghost" size="icon" className="relative" aria-label="Messages">
+              <Link href="/messages">
+                <MessageCircle className="h-5 w-5" />
+                {unreadMessages > 0 ? (
+                  <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] text-destructive-foreground">
+                    {unreadMessages > 9 ? "9+" : unreadMessages}
+                  </span>
+                ) : null}
+              </Link>
+            </Button>
+          ) : null}
           <NotificationBell />
           <ModeToggle />
           {!isLoading && (

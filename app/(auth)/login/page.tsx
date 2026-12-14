@@ -13,6 +13,7 @@ import { useUser } from "@/hooks/use-user"
 import { useToast } from "@/hooks/use-toast"
 import { supabase } from "@/lib/supabase"
 import { isSuperAdminEmail } from "@/lib/admin"
+import { consumeExpiredSessionNotice } from "@/lib/session-lifetime"
 import { BrandMark } from "@/components/brand-mark"
 import { GoogleAuthButton } from "@/components/google-auth-button"
 import { MicrosoftAuthButton } from "@/components/microsoft-auth-button"
@@ -21,6 +22,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [isLoading, setIsLoading] = useState(false)
+  const [sessionExpired, setSessionExpired] = useState(false)
   const { signIn, isAuthenticated, user } = useUser()
   const router = useRouter()
   const { toast } = useToast()
@@ -31,6 +33,10 @@ export default function LoginPage() {
       router.push(isSuperAdminEmail(user?.email) ? "/admin" : "/map")
     }
   }, [isAuthenticated, user, router])
+
+  useEffect(() => {
+    setSessionExpired(consumeExpiredSessionNotice())
+  }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -69,6 +75,9 @@ export default function LoginPage() {
           </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4 mt-4">
+            {sessionExpired ? (
+              <p className="text-sm text-destructive">Your session expired after 24 hours away. Sign in again.</p>
+            ) : null}
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
               <Input

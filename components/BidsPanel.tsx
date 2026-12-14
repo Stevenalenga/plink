@@ -23,9 +23,10 @@ interface BidsPanelProps {
   locationId: string
   locationName: string
   onClose?: () => void
+  onMessage?: (person: { id: string; name: string; avatar_url: string | null }) => void
 }
 
-export function BidsPanel({ locationId, locationName, onClose }: BidsPanelProps) {
+export function BidsPanel({ locationId, locationName, onClose, onMessage }: BidsPanelProps) {
   const [bids, setBids] = useState<BidWithBidder[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [selectedBid, setSelectedBid] = useState<BidWithBidder | null>(null)
@@ -222,6 +223,22 @@ export function BidsPanel({ locationId, locationName, onClose }: BidsPanelProps)
               Bidder details will be revealed when the bidding period ends
             </div>
           )}
+
+          {showFullInfo && onMessage ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-3 w-full"
+              onClick={() => onMessage({
+                id: bid.bidder.id,
+                name: bid.bidder.name,
+                avatar_url: bid.bidder.avatar_url,
+              })}
+            >
+              <MessageSquare className="h-4 w-4 mr-1" />
+              Message
+            </Button>
+          ) : null}
         </CardContent>
       </Card>
     )

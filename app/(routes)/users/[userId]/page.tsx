@@ -9,7 +9,7 @@ import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { MapPin, Users, UserPlus, UserCheck, Map as MapIcon } from "lucide-react"
+import { MapPin, Users, UserPlus, UserCheck, Map as MapIcon, MessageSquare } from "lucide-react"
 import { formatLocation } from "@/lib/format-coordinates"
 import Link from "next/link"
 
@@ -250,7 +250,15 @@ export default function UserProfilePage() {
                 </div>
               </div>
             </CardContent>
-            <CardFooter>
+            <CardFooter className="flex-col items-stretch gap-2">
+              {user?.id !== profileUser.id ? (
+                <Button asChild variant="outline" className="w-full">
+                  <Link href={user ? `/messages?with=${profileUser.id}` : "/login"}>
+                    <MessageSquare className="mr-2 h-4 w-4" />
+                    Message
+                  </Link>
+                </Button>
+              ) : null}
               {user && user.id !== profileUser.id && (
                 <Button 
                   variant={isFollowing ? "outline" : "default"} 

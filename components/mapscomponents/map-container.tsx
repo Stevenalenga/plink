@@ -27,6 +27,8 @@ import { SavedRoute, RouteWaypoint } from "@/types"
 import { BidDialog } from "@/components/BidDialog"
 import { BidsPanel } from "@/components/BidsPanel"
 import { MyBidsPanel } from "@/components/MyBidsPanel"
+import { ChatSheet } from "@/components/chat/chat-sheet"
+import type { ChatPerson } from "@/components/chat/chat-window"
 import { Button } from "@/components/ui/button"
 import { DollarSign } from "lucide-react"
 import { MapPinFilter, defaultMapPinFilters, type MapPinFilters } from "./map-pin-filter"
@@ -210,6 +212,7 @@ export function MapContainer() {
   const [showMyBidsPanel, setShowMyBidsPanel] = useState(false)
   const [showBidsPanel, setShowBidsPanel] = useState(false)
   const [selectedLocationForBidsPanel, setSelectedLocationForBidsPanel] = useState<Location | null>(null)
+  const [chatPerson, setChatPerson] = useState<ChatPerson | null>(null)
   const [editingMapLocation, setEditingMapLocation] = useState<Location | null>(null)
   const [pinFilters, setPinFilters] = useState<MapPinFilters>(defaultMapPinFilters)
   
@@ -1171,6 +1174,7 @@ export function MapContainer() {
             if (!infoWindow) {
               const hasLink = location.url && location.url.trim() !== ""
               const canBid = location.visibility === 'public' && location.accepts_bids && location.user_id !== user?.id
+              const canMessage = location.user_id !== user?.id
               const isOwner = location.user_id === user?.id
               const isOwnerWithBids = isOwner && location.accepts_bids
               const sharedOnly = location.visibility === "private" && !isOwner
@@ -1244,16 +1248,26 @@ export function MapContainer() {
 
                     ${linkElement}
                     
-                    ${canBid ? `
-                      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb;">
-                        <button 
-                          id="bid-button-${location.id}" 
-                          style="width: 100%; padding: 10px 16px; background-color: #10b981; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background-color 0.2s;"
-                          onmouseover="this.style.backgroundColor='#059669'" 
-                          onmouseout="this.style.backgroundColor='#10b981'">
-                          <span style="font-size: 1.125rem;">💰</span>
-                          Place a Bid
-                        </button>
+                    ${canBid || canMessage ? `
+                      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; display: flex; flex-direction: column; gap: 8px;">
+                        ${canBid ? `
+                          <button 
+                            id="bid-button-${location.id}" 
+                            style="width: 100%; padding: 10px 16px; background-color: #10b981; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background-color 0.2s;"
+                            onmouseover="this.style.backgroundColor='#059669'" 
+                            onmouseout="this.style.backgroundColor='#10b981'">
+                            <span style="font-size: 1.125rem;">💰</span>
+                            Place a Bid
+                          </button>
+                        ` : ''}
+                        ${canMessage ? `
+                          <button
+                            id="message-button-${location.id}"
+                            style="width: 100%; padding: 10px 16px; background-color: #111827; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer;"
+                          >
+                            Message
+                          </button>
+                        ` : ''}
                       </div>
                     ` : ''}
                     
@@ -1316,6 +1330,28 @@ export function MapContainer() {
                     viewBidsButton.addEventListener('click', () => {
                       setSelectedLocationForBidsPanel(location)
                       setShowBidsPanel(true)
+                    })
+                  }
+                })
+              }
+
+              if (canMessage) {
+                window.google.maps.event.addListener(infoWindow, 'domready', () => {
+                  const messageButton = document.getElementById(`message-button-${location.id}`)
+                  if (messageButton) {
+                    messageButton.addEventListener('click', () => {
+                      if (!user) {
+                        toast({
+                          title: "Sign in to send a message",
+                          description: "Messages stay between you and the other person.",
+                        })
+                        return
+                      }
+                      setChatPerson({
+                        id: location.user_id,
+                        name: location.users?.name || "Member",
+                        avatar_url: location.users?.avatar_url || null,
+                      })
                     })
                   }
                 })
@@ -1631,6 +1667,15 @@ export function MapContainer() {
           }}
           locationId={selectedLocationForBid.id}
           locationName={selectedLocationForBid.name}
+          onMessageOwner={() => {
+            const location = selectedLocationForBid
+            setChatPerson({
+              id: location.user_id,
+              name: location.users?.name || "Member",
+              avatar_url: location.users?.avatar_url || null,
+            })
+            setIsBidDialogOpen(false)
+          }}
           onBidCreated={() => {
             toast({
               title: "Success",
@@ -1678,6 +1723,11 @@ export function MapContainer() {
             <BidsPanel 
               locationId={selectedLocationForBidsPanel.id}
               locationName={selectedLocationForBidsPanel.name}
+              onMessage={(person) => {
+                setShowBidsPanel(false)
+                setSelectedLocationForBidsPanel(null)
+                setChatPerson(person)
+              }}
               onClose={() => {
                 setShowBidsPanel(false)
                 setSelectedLocationForBidsPanel(null)
@@ -1686,6 +1736,8 @@ export function MapContainer() {
           </div>
         </div>
       )}
+
+      <ChatSheet person={chatPerson} onOpenChange={(open) => { if (!open) setChatPerson(null) }} />
     </div>
   )
 }

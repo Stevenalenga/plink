@@ -15,6 +15,38 @@ type Bid = { id: string; bidder_id: string; amount: number; message: string | nu
 type Offer = { id: string; sender_id: string; type: string; amount: number | null; offered_item: string | null; message: string | null; status: string }
 type Arrangement = { id: string; seller_id: string; counterparty_id: string; meetup_mode: string; note: string | null; lat: number | null; lng: number | null }
 type Message = { id: string; sender_id: string; body: string; created_at: string }
+
+function ExpiryCountdown({ expiresAt }: { expiresAt: string }) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const remaining = new Date(expiresAt).getTime() - now
+  if (remaining <= 0) return null
+
+  const totalSeconds = Math.floor(remaining / 1000)
+  const days = Math.floor(totalSeconds / 86400)
+  const hours = Math.floor((totalSeconds % 86400) / 3600)
+  const minutes = Math.floor((totalSeconds % 3600) / 60)
+  const seconds = totalSeconds % 60
+  const parts = [
+    ...(days > 0 ? [`${days}d`] : []),
+    `${hours}h`,
+    `${String(minutes).padStart(2, "0")}m`,
+    `${String(seconds).padStart(2, "0")}s`,
+  ]
+  const urgent = remaining <= 24 * 60 * 60 * 1000
+
+  return (
+    <p className={urgent ? "text-sm font-medium text-destructive" : "text-sm text-muted-foreground"}>
+      Expires in {parts.join(" ")}
+    </p>
+  )
+}
+
 type Product = {
   id: string
   user_id: string
@@ -74,7 +106,6 @@ export default function ProductPage() {
   if (!product) return <div className="container py-8 text-sm text-destructive">{error}</div>
 
   const isOwner = user?.id === product.user_id
-  const hoursLeft = (new Date(product.expires_at).getTime() - Date.now()) / (60 * 60 * 1000)
 
   const report = (err: unknown, fallback: string) => {
     const message = err instanceof Error && err.message ? err.message : fallback
@@ -190,7 +221,7 @@ export default function ProductPage() {
       <p className="text-sm text-muted-foreground">
         Ends {new Date(product.expires_at).toLocaleString()}. Editing this ad keeps that date. It moves only when you pay to extend it.
       </p>
-      {hoursLeft > 0 && hoursLeft <= 24 ? <p className="text-sm text-destructive">This pin turns red: less than 24 hours left.</p> : null}
+      {product.active ? <ExpiryCountdown expiresAt={product.expires_at} /> : null}
       {!product.active ? <p className="text-sm text-muted-foreground">This ad has expired. Existing bids and requests are still here.</p> : null}
       <div className="grid grid-cols-2 gap-2">
         {(product.product_images || []).map((image) => (

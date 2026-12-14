@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { BrandMark } from "@/components/brand-mark"
 import { supabase } from "@/lib/supabase"
 import { isSuperAdminEmail } from "@/lib/admin"
+import { beginFreshSignIn, takeFreshSignIn } from "@/lib/session-lifetime"
 import { useUser } from "@/hooks/use-user"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -33,17 +34,20 @@ export default function AdminLoginPage() {
     setIsLoading(true)
 
     try {
+      beginFreshSignIn()
       const { data, error: signInError } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       })
 
       if (signInError) {
+        takeFreshSignIn()
         setError(signInError.message)
         return
       }
 
       if (!isSuperAdminEmail(data.user?.email)) {
+        takeFreshSignIn()
         await supabase.auth.signOut()
         setError("This account is not a super admin.")
         return
@@ -51,6 +55,7 @@ export default function AdminLoginPage() {
 
       router.replace("/admin")
     } catch {
+      takeFreshSignIn()
       setError("Login failed. Try again.")
     } finally {
       setIsLoading(false)

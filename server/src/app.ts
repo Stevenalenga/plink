@@ -34,6 +34,13 @@ import {
   handleProductsPost,
 } from './routes/products'
 import { handleBidDelete, handleBidPatch, handleBidsPost, handleLocationBidsGet, handleMyBidsGet } from './routes/bids'
+import {
+  handleConversationMessagesGet,
+  handleConversationMessagesPost,
+  handleConversationPatch,
+  handleConversationsGet,
+  handleConversationsPost,
+} from './routes/conversations'
 import { handleCleanupGet, handleCleanupPost } from './routes/cleanup'
 import { handleFollowerUserDelete, handleFollowerUserGet, handleFollowersGet, handleFollowersPost } from './routes/followers'
 import { handleLocationPatch, handleLocationsGet, handleLocationsPost } from './routes/locations'
@@ -102,6 +109,12 @@ app.get('/api/followers', (c) => handleFollowersGet(c.req.raw))
 app.post('/api/followers', (c) => handleFollowersPost(c.req.raw))
 app.get('/api/followers/:userId', (c) => handleFollowerUserGet(c.req.raw, c.req.param('userId')))
 app.delete('/api/followers/:userId', (c) => handleFollowerUserDelete(c.req.raw, c.req.param('userId')))
+
+app.get('/api/conversations', (c) => handleConversationsGet(c.req.raw))
+app.post('/api/conversations', (c) => handleConversationsPost(c.req.raw))
+app.patch('/api/conversations/:id', (c) => handleConversationPatch(c.req.raw, c.req.param('id')))
+app.get('/api/conversations/:id/messages', (c) => handleConversationMessagesGet(c.req.raw, c.req.param('id')))
+app.post('/api/conversations/:id/messages', (c) => handleConversationMessagesPost(c.req.raw, c.req.param('id')))
 
 app.post('/api/bids', (c) => handleBidsPost(c.req.raw))
 app.get('/api/bids/my-bids', (c) => handleMyBidsGet(c.req.raw))

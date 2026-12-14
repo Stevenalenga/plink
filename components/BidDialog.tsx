@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
 import { api } from "@/lib/api"
-import { Loader2, DollarSign, Clock, X } from "lucide-react"
+import { Loader2, DollarSign, Clock, MessageSquare, X } from "lucide-react"
 
 interface BidDialogProps {
   open: boolean
@@ -16,6 +16,7 @@ interface BidDialogProps {
   locationId: string
   locationName: string
   onBidCreated?: () => void
+  onMessageOwner?: () => void
 }
 
 export function BidDialog({
@@ -24,6 +25,7 @@ export function BidDialog({
   locationId,
   locationName,
   onBidCreated,
+  onMessageOwner,
 }: BidDialogProps) {
   const [amount, setAmount] = useState("")
   const [message, setMessage] = useState("")
@@ -229,20 +231,36 @@ export function BidDialog({
             </div>
           </div>
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleCancel}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Submit Bid
-            </Button>
+          <DialogFooter className="gap-2 sm:justify-between">
+            {onMessageOwner ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onMessageOwner}
+                disabled={isSubmitting}
+              >
+                <MessageSquare className="mr-2 h-4 w-4" />
+                Message the owner
+              </Button>
+            ) : <span />}
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleCancel}
+                disabled={isSubmitting}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Submit Bid
+              </Button>
+            </div>
           </DialogFooter>
+          {onMessageOwner ? (
+            <p className="text-xs text-muted-foreground">Messaging shows your name to the owner.</p>
+          ) : null}
         </form>
       </DialogContent>
     </Dialog>

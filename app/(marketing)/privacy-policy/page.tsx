@@ -54,7 +54,7 @@ export default function PrivacyPolicyPage() {
       </LegalSection>
 
       <LegalSection title="Who can see your places and ads">
-        <p>A public place or ad can be seen by anyone using MapSocial. A followers-only place or ad is limited to people who follow you, or to the specific followers you pick. A private place stays with you unless you share it with a named person. Bids and arrangement messages stay between the people involved.</p>
+        <p>A public place or ad can be seen by anyone using MapSocial. A followers-only place or ad is limited to people who follow you, or to the specific followers you pick. A private place stays with you unless you share it with a named person. Bids and arrangement messages stay between the people involved. A direct message is stored and visible only to the two people in the conversation. If you do not follow each other, that message waits until the other person accepts it. A bidder and a seller can message without that step.</p>
       </LegalSection>
 
       <LegalSection title="How long we keep it">

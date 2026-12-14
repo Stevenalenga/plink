@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useToast } from "@/hooks/use-toast"
 import { BidWithLocation } from "@/types"
+import Link from "next/link"
 import { DollarSign, Clock, MapPin, Edit2, Trash2, Loader2, MessageSquare } from "lucide-react"
 import {
   AlertDialog,
@@ -254,6 +255,13 @@ export function MyBidsPanel() {
               Placed {new Date(bid.created_at).toLocaleDateString()}
             </span>
           </div>
+
+          <Button size="sm" variant="outline" className="mt-4 w-full" asChild>
+            <Link href={`/messages?with=${bid.location.user_id}`}>
+              <MessageSquare className="h-4 w-4 mr-2" />
+              Message
+            </Link>
+          </Button>
 
           {canEdit && (
             <div className="flex gap-3 mt-4">
