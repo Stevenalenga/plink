@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button"
 import { DollarSign } from "lucide-react"
 import { MapPinFilter, defaultMapPinFilters, type MapPinFilters } from "./map-pin-filter"
 import { sellAdInRegion } from "@/lib/map-regions"
+import { sharePage } from "@/lib/share"
 
 // Minimal global declarations to satisfy TS when Google Maps JS API loads at runtime
 declare global {
@@ -1247,6 +1248,13 @@ export function MapContainer() {
                     ` : ''}
 
                     ${linkElement}
+
+                    <button
+                      id="share-location-${location.id}"
+                      style="width: 100%; margin-top: 8px; padding: 10px 16px; background-color: white; color: #111827; border: 1px solid #d1d5db; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer;"
+                    >
+                      Share
+                    </button>
                     
                     ${canBid || canMessage ? `
                       <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; display: flex; flex-direction: column; gap: 8px;">
@@ -1334,6 +1342,24 @@ export function MapContainer() {
                   }
                 })
               }
+
+              window.google.maps.event.addListener(infoWindow, 'domready', () => {
+                const shareButton = document.getElementById(`share-location-${location.id}`)
+                if (shareButton) {
+                  shareButton.addEventListener('click', () => {
+                    const url = `${window.location.origin}/map?lat=${location.lat}&lng=${location.lng}`
+                    sharePage({ title: location.name, text: location.name, url })
+                      .then((result) => {
+                        if (result === "copied") {
+                          toast({ title: "Link copied", description: "Paste it into another app." })
+                        }
+                      })
+                      .catch(() => {
+                        toast({ title: "Could not share this place", description: "Try again.", variant: "destructive" })
+                      })
+                  })
+                }
+              })
 
               if (canMessage) {
                 window.google.maps.event.addListener(infoWindow, 'domready', () => {

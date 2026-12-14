@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase"
 import { useUser } from "@/hooks/use-user"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ChatPerson, ChatWindow, personLabel } from "@/components/chat/chat-window"
+import { ChatPerson, ChatWindow, messagePreview, personLabel } from "@/components/chat/chat-window"
 import { cn } from "@/lib/utils"
 
 type ConversationSummary = {
@@ -17,7 +17,7 @@ type ConversationSummary = {
   status?: "pending" | "accepted" | "declined"
   requested_by?: string | null
   unread: number
-  last_message: { body: string; sender_id: string; created_at: string } | null
+  last_message: { body: string; sender_id: string; created_at: string; kind?: string | null } | null
   person: ChatPerson
 }
 
@@ -219,7 +219,7 @@ export function MessagesInbox() {
                     ? "Message request"
                     : conversation.status === "declined"
                       ? "Message request declined"
-                      : conversation.last_message?.body || "No messages yet"}
+                      : messagePreview(conversation.last_message)}
               </span>
             </button>
           ))}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
+import { ShareButton } from "@/components/share-button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 type Product = {
@@ -85,6 +86,7 @@ export default function MySellzonePage() {
             <p className="text-sm text-muted-foreground">Editing keeps this end date. It changes only when you pay to extend this ad.</p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" asChild><Link href={`/sellzone/${product.id}`}>Open</Link></Button>
+              <ShareButton title={product.title} url={`/sellzone/${product.id}`} />
               <Button variant="outline" size="sm" asChild><Link href={`/sellzone/${product.id}/edit`}>Edit</Link></Button>
               <Button variant="outline" size="sm" onClick={() => removeAd(product.id)}>Remove</Button>
               <Button variant="outline" size="sm" onClick={() => recreate(product.id)}>Recreate</Button>

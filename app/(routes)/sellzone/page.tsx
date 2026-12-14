@@ -4,7 +4,8 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { ShareButton } from "@/components/share-button"
 
 type Product = {
   id: string
@@ -46,8 +47,8 @@ export default function SellzonePage() {
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {products.map((product) => (
-          <Link key={product.id} href={`/sellzone/${product.id}`}>
-            <Card className="h-full overflow-hidden">
+          <Card key={product.id} className="flex h-full flex-col overflow-hidden">
+            <Link href={`/sellzone/${product.id}`} className="flex flex-1 flex-col">
               {product.product_images?.[0]?.url ? (
                 <img src={product.product_images[0].url} alt="" className="h-40 w-full object-cover" />
               ) : null}
@@ -61,8 +62,11 @@ export default function SellzonePage() {
                 <p className="line-clamp-3 text-sm text-muted-foreground">{product.description}</p>
                 <p className="mt-2 text-xs text-muted-foreground">Until {new Date(product.expires_at).toLocaleString()}</p>
               </CardContent>
-            </Card>
-          </Link>
+            </Link>
+            <CardFooter>
+              <ShareButton title={product.title} text={product.description} url={`/sellzone/${product.id}`} />
+            </CardFooter>
+          </Card>
         ))}
       </div>
       {products.length === 0 && !error ? <p className="text-sm text-muted-foreground">No active ads yet.</p> : null}

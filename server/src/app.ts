@@ -45,6 +45,7 @@ import { handleCleanupGet, handleCleanupPost } from './routes/cleanup'
 import { handleFollowerUserDelete, handleFollowerUserGet, handleFollowersGet, handleFollowersPost } from './routes/followers'
 import { handleLocationPatch, handleLocationsGet, handleLocationsPost } from './routes/locations'
 import { handleRouteDelete, handleRouteGet, handleRoutePatch, handleRoutesGet, handleRoutesPost } from './routes/saved-routes'
+import { handleReceiptsGet, handleReceiptsPatch } from './routes/settings'
 
 export const app = new Hono()
 
@@ -109,6 +110,9 @@ app.get('/api/followers', (c) => handleFollowersGet(c.req.raw))
 app.post('/api/followers', (c) => handleFollowersPost(c.req.raw))
 app.get('/api/followers/:userId', (c) => handleFollowerUserGet(c.req.raw, c.req.param('userId')))
 app.delete('/api/followers/:userId', (c) => handleFollowerUserDelete(c.req.raw, c.req.param('userId')))
+
+app.get('/api/settings/receipts', (c) => handleReceiptsGet(c.req.raw))
+app.patch('/api/settings/receipts', (c) => handleReceiptsPatch(c.req.raw))
 
 app.get('/api/conversations', (c) => handleConversationsGet(c.req.raw))
 app.post('/api/conversations', (c) => handleConversationsPost(c.req.raw))

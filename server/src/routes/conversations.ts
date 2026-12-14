@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAuth } from '../lib/auth'
 import { errorMessage, json } from '../lib/http'
+import { supabaseUrl } from '../lib/supabase'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -126,12 +127,52 @@ async function loadPeople(supabase: SupabaseClient, ids: string[]): Promise<Map<
   return people
 }
 
+const MESSAGE_COLUMNS = 'id, conversation_id, sender_id, body, kind, attachment, created_at, delivered_at, read_at'
+
+type MessageQuote = {
+  id: string
+  senderId: string
+  body: string
+  kind: string
+}
+
+function asQuote(value: unknown): MessageQuote | null {
+  if (!value || typeof value !== 'object') return null
+  const quote = value as Record<string, unknown>
+  if (typeof quote.id !== 'string' || typeof quote.senderId !== 'string') return null
+  return {
+    id: quote.id,
+    senderId: quote.senderId,
+    body: typeof quote.body === 'string' ? quote.body : '',
+    kind: typeof quote.kind === 'string' ? quote.kind : 'text',
+  }
+}
+
+function presentMessage(row: Record<string, unknown>) {
+  const attachment = row.attachment && typeof row.attachment === 'object' ? { ...(row.attachment as Record<string, unknown>) } : null
+  const quote = asQuote(attachment?.quote)
+  if (attachment) delete attachment.quote
+  const hasAttachment = Boolean(attachment && (attachment.url || attachment.userId))
+  return {
+    ...row,
+    attachment: hasAttachment ? attachment : null,
+    reply: quote,
+  }
+}
+
 type MessagePreview = {
   conversation_id: string
   sender_id: string
   body: string
+  kind?: string | null
   created_at: string
   read_at: string | null
+}
+
+async function sharesReceipts(supabase: SupabaseClient, userId: string) {
+  const { data, error } = await supabase.from('users').select('share_message_receipts').eq('id', userId).maybeSingle()
+  if (error) throw error
+  return data?.share_message_receipts !== false
 }
 
 export async function handleConversationsGet(request: Request): Promise<Response> {
@@ -152,16 +193,24 @@ export async function handleConversationsGet(request: Request): Promise<Response
     if (rows.length === 0) return json({ conversations: [], unread: 0 })
 
     const ids = rows.map((row) => row.id)
+    if (await sharesReceipts(supabase, user.id)) {
+      await supabase
+        .from('direct_messages')
+        .update({ delivered_at: new Date().toISOString() })
+        .in('conversation_id', ids)
+        .neq('sender_id', user.id)
+        .is('delivered_at', null)
+    }
     const people = await loadPeople(supabase, rows.map((row) => otherId(row, user.id)))
     const { data: recent, error: recentError } = await supabase
       .from('direct_messages')
-      .select('conversation_id, sender_id, body, created_at, read_at')
+      .select('conversation_id, sender_id, body, kind, created_at, read_at')
       .in('conversation_id', ids)
       .order('created_at', { ascending: false })
       .limit(1000)
     if (recentError) throw recentError
 
-    const lastByConversation = new Map<string, { body: string; sender_id: string; created_at: string }>()
+    const lastByConversation = new Map<string, { body: string; sender_id: string; created_at: string; kind: string }>()
     const unreadByConversation = new Map<string, number>()
     for (const message of (recent || []) as MessagePreview[]) {
       if (!lastByConversation.has(message.conversation_id)) {
@@ -169,6 +218,7 @@ export async function handleConversationsGet(request: Request): Promise<Response
           body: message.body,
           sender_id: message.sender_id,
           created_at: message.created_at,
+          kind: message.kind || 'text',
         })
       }
       if (!message.read_at && message.sender_id !== user.id) {
@@ -286,18 +336,22 @@ export async function handleConversationMessagesGet(request: Request, conversati
 
     const { data, error } = await supabase
       .from('direct_messages')
-      .select('id, conversation_id, sender_id, body, created_at, read_at')
+      .select(MESSAGE_COLUMNS)
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true })
       .limit(200)
     if (error) throw error
 
-    await supabase
-      .from('direct_messages')
-      .update({ read_at: new Date().toISOString() })
-      .eq('conversation_id', conversationId)
-      .neq('sender_id', user.id)
-      .is('read_at', null)
+    const showReceipts = await sharesReceipts(supabase, user.id)
+    if (showReceipts) {
+      const now = new Date().toISOString()
+      await supabase
+        .from('direct_messages')
+        .update({ delivered_at: now, read_at: now })
+        .eq('conversation_id', conversationId)
+        .neq('sender_id', user.id)
+        .is('read_at', null)
+    }
 
     const people = await loadPeople(supabase, [otherId(conversation, user.id)])
     const person = people.get(otherId(conversation, user.id)) || {
@@ -307,17 +361,133 @@ export async function handleConversationMessagesGet(request: Request, conversati
     }
 
     return json({
-      messages: data || [],
+      messages: ((data || []) as Record<string, unknown>[]).map(presentMessage),
       person,
       conversation: {
         id: conversation.id,
         status: conversation.status,
         requested_by: conversation.requested_by,
       },
+      showReceipts,
     })
   } catch (error) {
     return json({ error: errorMessage(error) }, 500)
   }
+}
+
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
+const FILE_TYPES = new Set([
+  'application/pdf',
+  'text/plain',
+  'application/zip',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+])
+
+type OutgoingMessage = {
+  body: string
+  kind: 'text' | 'image' | 'file' | 'gif' | 'contact'
+  attachment: Record<string, unknown> | null
+}
+
+async function quoteFor(
+  supabase: SupabaseClient,
+  conversationId: string,
+  raw: unknown
+): Promise<MessageQuote | null | Response> {
+  if (raw == null || raw === '') return null
+  const id = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
+  if (!UUID.test(id)) return json({ error: 'Choose a message in this conversation to reply to.' }, 400)
+  const { data, error } = await supabase
+    .from('direct_messages')
+    .select('id, sender_id, body, kind')
+    .eq('id', id)
+    .eq('conversation_id', conversationId)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return json({ error: 'That message is not in this conversation.' }, 404)
+  return {
+    id: data.id,
+    senderId: data.sender_id,
+    body: String(data.body || '').slice(0, 200),
+    kind: data.kind || 'text',
+  }
+}
+
+function withQuote(attachment: Record<string, unknown> | null, quote: MessageQuote | null) {
+  if (!quote) return attachment
+  return { ...(attachment || {}), quote }
+}
+
+function safeFileName(name: string) {
+  const cleaned = name.toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^-|-$/g, '')
+  return cleaned.slice(0, 80) || 'file'
+}
+
+async function prepareOutgoingMessage(
+  request: Request,
+  supabase: SupabaseClient,
+  userId: string,
+  conversationId: string
+): Promise<OutgoingMessage | Response> {
+  const contentType = request.headers.get('content-type') || ''
+  if (contentType.includes('multipart/form-data')) {
+    const form = await request.formData()
+    const file = form.get('file')
+    const caption = typeof form.get('body') === 'string' ? String(form.get('body')).trim() : ''
+    if (!(file instanceof File)) return json({ error: 'Choose a file to send.' }, 400)
+    if (caption.length > 1000) return json({ error: 'A message can be at most 1000 characters.' }, 400)
+
+    const isImage = IMAGE_TYPES.has(file.type)
+    const isFile = FILE_TYPES.has(file.type)
+    if (!isImage && !isFile) return json({ error: 'That file type cannot be sent.' }, 400)
+    const limit = isImage ? 5 * 1024 * 1024 : 10 * 1024 * 1024
+    if (file.size > limit) return json({ error: isImage ? 'Images must be 5MB or smaller.' : 'Files must be 10MB or smaller.' }, 400)
+
+    const quote = await quoteFor(supabase, conversationId, form.get('replyTo'))
+    if (quote instanceof Response) return quote
+
+    const kind = file.type === 'image/gif' ? 'gif' : isImage ? 'image' : 'file'
+    const storagePath = `${userId}/${Date.now()}-${safeFileName(file.name)}`
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    const { error: uploadError } = await supabase.storage.from('message-files').upload(storagePath, bytes, {
+      contentType: file.type,
+      upsert: false,
+    })
+    if (uploadError) return json({ error: uploadError.message }, 400)
+
+    return {
+      body: caption,
+      kind,
+      attachment: withQuote({
+        url: `${supabaseUrl()}/storage/v1/object/public/message-files/${storagePath}`,
+        name: file.name,
+        mime: file.type,
+        size: file.size,
+      }, quote),
+    }
+  }
+
+  const payload = await request.json() as { body?: unknown; kind?: unknown; attachment?: unknown; replyTo?: unknown }
+  const quote = await quoteFor(supabase, conversationId, payload.replyTo)
+  if (quote instanceof Response) return quote
+  const kind = payload.kind === 'contact' ? 'contact' : 'text'
+  const text = typeof payload.body === 'string' ? payload.body.trim() : ''
+  if (text.length > 1000) return json({ error: 'A message can be at most 1000 characters.' }, 400)
+
+  if (kind === 'contact') {
+    const attachment = payload.attachment as { userId?: unknown; name?: unknown } | null
+    const contactId = typeof attachment?.userId === 'string' ? attachment.userId.trim().toLowerCase() : ''
+    if (!UUID.test(contactId) || contactId === userId) return json({ error: 'Choose a person to share.' }, 400)
+    const { data: person, error } = await supabase.from('users').select('id, name').eq('id', contactId).maybeSingle()
+    if (error) throw error
+    if (!person) return json({ error: 'That person could not be found.' }, 404)
+    const name = person.name?.trim() || 'Member'
+    return { body: name, kind: 'contact', attachment: withQuote({ userId: person.id, name }, quote) }
+  }
+
+  if (!text) return json({ error: 'Write a message before sending.' }, 400)
+  return { body: text, kind: 'text', attachment: withQuote(null, quote) }
 }
 
 export async function handleConversationMessagesPost(request: Request, conversationId: string): Promise<Response> {
@@ -345,19 +515,23 @@ export async function handleConversationMessagesPost(request: Request, conversat
       if ((count || 0) >= 1) return json({ error: 'Wait until they accept your message.' }, 403)
     }
 
-    const payload = await request.json() as { body?: unknown }
-    const text = typeof payload.body === 'string' ? payload.body.trim() : ''
-    if (!text) return json({ error: 'Write a message before sending.' }, 400)
-    if (text.length > 1000) return json({ error: 'A message can be at most 1000 characters.' }, 400)
+    const prepared = await prepareOutgoingMessage(request, supabase, user.id, conversationId)
+    if (prepared instanceof Response) return prepared
 
     const { data, error } = await supabase
       .from('direct_messages')
-      .insert({ conversation_id: conversationId, sender_id: user.id, body: text })
-      .select('id, conversation_id, sender_id, body, created_at, read_at')
+      .insert({
+        conversation_id: conversationId,
+        sender_id: user.id,
+        body: prepared.body,
+        kind: prepared.kind,
+        attachment: prepared.attachment,
+      })
+      .select(MESSAGE_COLUMNS)
       .single()
     if (error) throw error
 
-    return json({ message: data }, 201)
+    return json({ message: presentMessage(data as Record<string, unknown>) }, 201)
   } catch (error) {
     return json({ error: errorMessage(error) }, 500)
   }

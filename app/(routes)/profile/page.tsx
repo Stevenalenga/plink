@@ -6,7 +6,9 @@ import { useUser } from "@/hooks/use-user"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { MapPin, Settings, Share2, Store, Trash2, Users, UserPlus, Edit3, DollarSign } from "lucide-react"
+import { MapPin, Settings, Store, Trash2, Users, UserPlus, Edit3, DollarSign } from "lucide-react"
+import { Switch } from "@/components/ui/switch"
+import { ShareButton } from "@/components/share-button"
 import { supabase } from "@/lib/supabase"
 import { api } from "@/lib/api"
 import { MyBidsPanel } from "@/components/MyBidsPanel"
@@ -39,6 +41,8 @@ export default function ProfilePage() {
   const [locations, setLocations] = useState<Location[]>([])
   const [products, setProducts] = useState<ProductAd[]>([])
   const [isDataLoading, setIsDataLoading] = useState(true)
+  const [shareReceipts, setShareReceipts] = useState(true)
+  const [receiptsReady, setReceiptsReady] = useState(false)
   const [followersCount, setFollowersCount] = useState(0)
   const [followingCount, setFollowingCount] = useState(0)
   const router = useRouter()
@@ -104,6 +108,39 @@ export default function ProfilePage() {
       fetchUserData()
     }
   }, [user, toast])
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    api("/api/settings/receipts")
+      .then((data) => {
+        if (!cancelled) setShareReceipts(data.share !== false)
+      })
+      .catch(() => {
+        if (!cancelled) setShareReceipts(true)
+      })
+      .finally(() => {
+        if (!cancelled) setReceiptsReady(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  const updateReceipts = async (share: boolean) => {
+    const previous = shareReceipts
+    setShareReceipts(share)
+    try {
+      await api("/api/settings/receipts", { method: "PATCH", body: JSON.stringify({ share }) })
+    } catch (err) {
+      setShareReceipts(previous)
+      toast({
+        title: "Could not save that setting",
+        description: err instanceof Error ? err.message : "Try again.",
+        variant: "destructive",
+      })
+    }
+  }
 
   const deleteProduct = async (id: string) => {
     if (!window.confirm("Remove this ad? Its end date is not extended. Bids and requests on it will be removed.")) return
@@ -308,6 +345,18 @@ export default function ProfilePage() {
                     <a href="/following">{followingCount} Following</a>
                   </Button>
                 </div>
+                <div className="flex items-center justify-between gap-3 border-t pt-3">
+                  <div>
+                    <p className="text-sm font-medium">Message receipts</p>
+                    <p className="text-xs text-muted-foreground">Show when messages are delivered and read.</p>
+                  </div>
+                  <Switch
+                    checked={shareReceipts}
+                    disabled={!receiptsReady}
+                    onCheckedChange={updateReceipts}
+                    aria-label="Show when messages are delivered and read"
+                  />
+                </div>
               </div>
             </CardContent>
             <CardFooter className="flex flex-col gap-2">
@@ -406,9 +455,13 @@ export default function ProfilePage() {
                             >
                               <Edit3 className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="sm">
-                              <Share2 className="h-4 w-4" />
-                            </Button>
+                            <ShareButton
+                              title={location.name}
+                              text={location.name}
+                              url={`/map?lat=${location.lat}&lng=${location.lng}`}
+                              variant="ghost"
+                              label="icon"
+                            />
                             <Button 
                               variant="ghost" 
                               size="sm" 
@@ -465,6 +518,13 @@ export default function ProfilePage() {
                               <Button variant="ghost" size="sm" onClick={() => router.push(`/map?lat=${product.lat}&lng=${product.lng}`)}>
                                 <MapPin className="h-4 w-4" />
                               </Button>
+                              <ShareButton
+                                title={product.title}
+                                text={product.title}
+                                url={`/sellzone/${product.id}`}
+                                variant="ghost"
+                                label="icon"
+                              />
                               <Button
                                 variant="ghost"
                                 size="sm"

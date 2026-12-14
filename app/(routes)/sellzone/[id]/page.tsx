@@ -7,6 +7,7 @@ import { api } from "@/lib/api"
 import { useUser } from "@/hooks/use-user"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
+import { ShareButton } from "@/components/share-button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
@@ -213,6 +214,7 @@ export default function ProductPage() {
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">{product.title}</h1>
         <div className="flex flex-wrap justify-end gap-2">
+          <ShareButton title={product.title} text={product.description} url={`/sellzone/${product.id}`} />
           {isOwner ? <Button variant="outline" asChild><Link href={`/sellzone/${product.id}/edit`}>Edit</Link></Button> : null}
           {isOwner ? <Button variant="outline" onClick={removeAd}>Remove</Button> : null}
           <Button variant="outline" asChild><Link href="/sellzone">All ads</Link></Button>

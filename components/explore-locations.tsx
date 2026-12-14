@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { api } from "@/lib/api"
+import { ShareButton } from "@/components/share-button"
 import { MapPin, Search } from "lucide-react"
 
 type Person = { name?: string | null; avatar_url?: string | null }
@@ -145,6 +146,7 @@ export function ExploreLocations() {
                       <Button size="sm" variant="outline" asChild>
                         <Link href={`/map?lat=${product.lat}&lng=${product.lng}`}>Open on map</Link>
                       </Button>
+                      <ShareButton title={product.title} text={product.description} url={`/sellzone/${product.id}`} />
                     </div>
                   </CardContent>
                 </Card>
@@ -175,9 +177,12 @@ export function ExploreLocations() {
                   <p className="text-sm text-muted-foreground">
                     {location.lat.toFixed(5)}, {location.lng.toFixed(5)}
                   </p>
-                  <Button size="sm" variant="outline" asChild>
-                    <Link href={`/map?lat=${location.lat}&lng=${location.lng}`}>Open on map</Link>
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href={`/map?lat=${location.lat}&lng=${location.lng}`}>Open on map</Link>
+                    </Button>
+                    <ShareButton title={location.name} text={location.name} url={`/map?lat=${location.lat}&lng=${location.lng}`} />
+                  </div>
                 </CardContent>
               </Card>
             ))}
