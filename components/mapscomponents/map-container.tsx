@@ -34,6 +34,8 @@ import { DollarSign } from "lucide-react"
 import { MapPinFilter, defaultMapPinFilters, type MapPinFilters } from "./map-pin-filter"
 import { sellAdInRegion } from "@/lib/map-regions"
 import { sharePage } from "@/lib/share"
+import { api } from "@/lib/api"
+import { BookmarkDialog, BookmarkPanel, type BookmarkCollection } from "./bookmark-controls"
 
 // Minimal global declarations to satisfy TS when Google Maps JS API loads at runtime
 declare global {
@@ -57,6 +59,36 @@ type Location = {
     name: string
     avatar_url: string | null
   }
+}
+
+const PREVIEW_ICONS = {
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
+  save: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  bid: '<line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  message: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  bids: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
+}
+
+function previewIcon(id: string, label: string, paths: string, filled = false) {
+  const color = filled ? "white" : "#111827"
+  const background = filled ? "#111827" : "white"
+  return `<span style="position:relative;display:inline-flex;">
+    <button
+      id="${id}"
+      type="button"
+      title="${label}"
+      aria-label="${label}"
+      style="width:36px;height:36px;border-radius:999px;border:1px solid #d1d5db;background:${background};color:${color};display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;"
+      onmouseenter="this.nextElementSibling.style.opacity='1'"
+      onmouseleave="this.nextElementSibling.style.opacity='0'"
+      onfocus="this.nextElementSibling.style.opacity='1'"
+      onblur="this.nextElementSibling.style.opacity='0'"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>
+    </button>
+    <span style="position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:#111827;color:white;font-size:12px;line-height:1;padding:4px 8px;border-radius:6px;white-space:nowrap;opacity:0;pointer-events:none;z-index:2;">${label}</span>
+  </span>`
 }
 
 // Mock route data for demonstration
@@ -216,6 +248,10 @@ export function MapContainer() {
   const [chatPerson, setChatPerson] = useState<ChatPerson | null>(null)
   const [editingMapLocation, setEditingMapLocation] = useState<Location | null>(null)
   const [pinFilters, setPinFilters] = useState<MapPinFilters>(defaultMapPinFilters)
+  const [collections, setCollections] = useState<BookmarkCollection[]>([])
+  const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null)
+  const [bookmarkLocation, setBookmarkLocation] = useState<Location | null>(null)
+  const [bookmarkNotice, setBookmarkNotice] = useState("")
   
   // Navigation hook
   const routeNavigation = useRouteNavigation()
@@ -936,6 +972,83 @@ export function MapContainer() {
     [isSaveDialogOpen, map, isNavigating, destination, travelMode, calculateRoute]
   )
 
+  useEffect(() => {
+    if (!user) {
+      setCollections([])
+      setActiveCollectionId(null)
+      return
+    }
+    let cancelled = false
+    api("/api/bookmarks")
+      .then((data) => {
+        if (!cancelled) {
+          setBookmarkNotice("")
+          setCollections(Array.isArray(data.collections) ? data.collections : [])
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setCollections([])
+          setBookmarkNotice(err instanceof Error ? err.message : "Bookmarks could not be loaded.")
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (!map || !activeCollectionId || !window.google?.maps) return
+    const ids = new Set(collections.find((collection) => collection.id === activeCollectionId)?.locationIds || [])
+    const points = markers.filter((location) => ids.has(location.id))
+    if (points.length === 0) return
+    if (points.length === 1) {
+      map.panTo({ lat: points[0].lat, lng: points[0].lng })
+      map.setZoom(14)
+      return
+    }
+    const bounds = new window.google.maps.LatLngBounds()
+    points.forEach((point) => bounds.extend({ lat: point.lat, lng: point.lng }))
+    map.fitBounds(bounds, 80)
+  }, [activeCollectionId])
+
+  const createCollection = async (name: string) => {
+    const data = await api("/api/bookmarks", { method: "POST", body: JSON.stringify({ name }) })
+    setCollections((current) => [...current, data.collection])
+  }
+
+  const deleteCollection = async (id: string) => {
+    await api(`/api/bookmarks/${id}`, { method: "DELETE" })
+    setCollections((current) => current.filter((collection) => collection.id !== id))
+    setActiveCollectionId((current) => (current === id ? null : current))
+  }
+
+  const toggleBookmark = async (collectionId: string, locationId: string, saved: boolean) => {
+    if (saved) {
+      await api(`/api/bookmarks/${collectionId}/places/${locationId}`, { method: "DELETE" })
+      setCollections((current) => current.map((collection) => collection.id === collectionId
+        ? { ...collection, locationIds: collection.locationIds.filter((id) => id !== locationId) }
+        : collection))
+      return
+    }
+    await api(`/api/bookmarks/${collectionId}/places`, { method: "POST", body: JSON.stringify({ locationId }) })
+    setCollections((current) => current.map((collection) => collection.id === collectionId
+      ? { ...collection, locationIds: collection.locationIds.includes(locationId) ? collection.locationIds : [...collection.locationIds, locationId] }
+      : collection))
+  }
+
+  const showCollection = (id: string | null) => {
+    setActiveCollectionId(id)
+    if (!id || isLoading) return
+    const collection = collections.find((item) => item.id === id)
+    const saved = new Set(collection?.locationIds || [])
+    if (markers.some((location) => saved.has(location.id))) return
+    toast({
+      title: collection ? `${collection.name} is empty` : "No places saved",
+      description: "Open a place and choose Save to add it.",
+    })
+  }
+
   const handleContainerClick = useCallback((e: React.MouseEvent) => {
     // Only clear suggestions when clicking outside the search input area
     // Don't interfere with dialog interactions
@@ -1044,6 +1157,16 @@ export function MapContainer() {
             sellzone: productPins.filter((product) => new Date(product.expires_at).getTime() > Date.now() && sellAdInRegion(product.lat, product.lng, pinFilters.continent, pinFilters.country)).length,
           }}
         />
+        {user ? (
+          <BookmarkPanel
+            collections={collections}
+            activeId={activeCollectionId}
+            onShow={showCollection}
+            onCreate={createCollection}
+            onDelete={deleteCollection}
+            notice={bookmarkNotice}
+          />
+        ) : null}
       </div>
 
       {/* Route Info */}
@@ -1145,7 +1268,7 @@ export function MapContainer() {
       />
 
       {/* Render saved location markers using SavedLocationMarker */}
-      {productPins.filter((product) => pinFilters.sellzone && new Date(product.expires_at).getTime() > Date.now() && sellAdInRegion(product.lat, product.lng, pinFilters.continent, pinFilters.country)).map((product) => (
+      {productPins.filter((product) => !activeCollectionId && pinFilters.sellzone && new Date(product.expires_at).getTime() > Date.now() && sellAdInRegion(product.lat, product.lng, pinFilters.continent, pinFilters.country)).map((product) => (
         <ProductMarker
           key={product.id}
           map={map}
@@ -1157,7 +1280,13 @@ export function MapContainer() {
         />
       ))}
 
-      {markers.filter((location) => location.visibility === "followers" ? pinFilters.followers : location.visibility === "private" ? pinFilters.privatePins : pinFilters.locations).map((location) => (
+      {markers.filter((location) => {
+        if (activeCollectionId) {
+          const saved = collections.find((collection) => collection.id === activeCollectionId)?.locationIds || []
+          return saved.includes(location.id)
+        }
+        return location.visibility === "followers" ? pinFilters.followers : location.visibility === "private" ? pinFilters.privatePins : pinFilters.locations
+      }).map((location) => (
         <SavedLocationMarker
           key={location.id}
           map={map}
@@ -1238,59 +1367,16 @@ export function MapContainer() {
                       </div>
                     </div>
                     
-                    ${isOwner ? `
-                      <button
-                        id="edit-location-${location.id}"
-                        style="width: 100%; margin-top: 8px; padding: 10px 16px; background-color: #111827; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer;"
-                      >
-                        Change who can see this
-                      </button>
-                    ` : ''}
-
                     ${linkElement}
 
-                    <button
-                      id="share-location-${location.id}"
-                      style="width: 100%; margin-top: 8px; padding: 10px 16px; background-color: white; color: #111827; border: 1px solid #d1d5db; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer;"
-                    >
-                      Share
-                    </button>
-                    
-                    ${canBid || canMessage ? `
-                      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; display: flex; flex-direction: column; gap: 8px;">
-                        ${canBid ? `
-                          <button 
-                            id="bid-button-${location.id}" 
-                            style="width: 100%; padding: 10px 16px; background-color: #10b981; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background-color 0.2s;"
-                            onmouseover="this.style.backgroundColor='#059669'" 
-                            onmouseout="this.style.backgroundColor='#10b981'">
-                            <span style="font-size: 1.125rem;">💰</span>
-                            Place a Bid
-                          </button>
-                        ` : ''}
-                        ${canMessage ? `
-                          <button
-                            id="message-button-${location.id}"
-                            style="width: 100%; padding: 10px 16px; background-color: #111827; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer;"
-                          >
-                            Message
-                          </button>
-                        ` : ''}
-                      </div>
-                    ` : ''}
-                    
-                    ${isOwnerWithBids ? `
-                      <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb;">
-                        <button 
-                          id="view-bids-button-${location.id}" 
-                          style="width: 100%; padding: 10px 16px; background-color: #3b82f6; color: white; border: none; border-radius: 6px; font-weight: 600; font-size: 0.875rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background-color 0.2s;"
-                          onmouseover="this.style.backgroundColor='#2563eb'" 
-                          onmouseout="this.style.backgroundColor='#3b82f6'">
-                          <span style="font-size: 1.125rem;">💰</span>
-                          View Bids
-                        </button>
-                      </div>
-                    ` : ''}
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
+                      ${previewIcon(`share-location-${location.id}`, "Share", PREVIEW_ICONS.share)}
+                      ${previewIcon(`save-location-${location.id}`, "Save", PREVIEW_ICONS.save, true)}
+                      ${isOwner ? previewIcon(`edit-location-${location.id}`, "Who can see this", PREVIEW_ICONS.edit) : ""}
+                      ${canBid ? previewIcon(`bid-button-${location.id}`, "Place a bid", PREVIEW_ICONS.bid) : ""}
+                      ${canMessage ? previewIcon(`message-button-${location.id}`, "Message", PREVIEW_ICONS.message) : ""}
+                      ${isOwnerWithBids ? previewIcon(`view-bids-button-${location.id}`, "View bids", PREVIEW_ICONS.bids) : ""}
+                    </div>
                     
                     ${location.users && location.user_id !== user?.id ? `
                       <div style="margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 0.875rem; color: #6b7280; display: flex; align-items: center; gap: 8px;">
@@ -1344,6 +1430,19 @@ export function MapContainer() {
               }
 
               window.google.maps.event.addListener(infoWindow, 'domready', () => {
+                const saveButton = document.getElementById(`save-location-${location.id}`)
+                if (saveButton) {
+                  saveButton.addEventListener('click', () => {
+                    if (!user) {
+                      toast({
+                        title: "Sign in to save this place",
+                        description: "Collections stay private to you.",
+                      })
+                      return
+                    }
+                    setBookmarkLocation(location)
+                  })
+                }
                 const shareButton = document.getElementById(`share-location-${location.id}`)
                 if (shareButton) {
                   shareButton.addEventListener('click', () => {
@@ -1680,6 +1779,16 @@ export function MapContainer() {
         }}
       />
       
+      <BookmarkDialog
+        location={bookmarkLocation}
+        collections={collections}
+        onOpenChange={(open) => {
+          if (!open) setBookmarkLocation(null)
+        }}
+        onToggle={toggleBookmark}
+        onCreate={createCollection}
+      />
+
       {/* Bid Dialog */}
       {selectedLocationForBid && (
         <BidDialog

@@ -46,6 +46,13 @@ import { handleFollowerUserDelete, handleFollowerUserGet, handleFollowersGet, ha
 import { handleLocationPatch, handleLocationsGet, handleLocationsPost } from './routes/locations'
 import { handleRouteDelete, handleRouteGet, handleRoutePatch, handleRoutesGet, handleRoutesPost } from './routes/saved-routes'
 import { handleReceiptsGet, handleReceiptsPatch } from './routes/settings'
+import {
+  handleBookmarkDelete,
+  handleBookmarkPlaceDelete,
+  handleBookmarkPlacePost,
+  handleBookmarksGet,
+  handleBookmarksPost,
+} from './routes/bookmarks'
 
 export const app = new Hono()
 
@@ -110,6 +117,12 @@ app.get('/api/followers', (c) => handleFollowersGet(c.req.raw))
 app.post('/api/followers', (c) => handleFollowersPost(c.req.raw))
 app.get('/api/followers/:userId', (c) => handleFollowerUserGet(c.req.raw, c.req.param('userId')))
 app.delete('/api/followers/:userId', (c) => handleFollowerUserDelete(c.req.raw, c.req.param('userId')))
+
+app.get('/api/bookmarks', (c) => handleBookmarksGet(c.req.raw))
+app.post('/api/bookmarks', (c) => handleBookmarksPost(c.req.raw))
+app.delete('/api/bookmarks/:id', (c) => handleBookmarkDelete(c.req.raw, c.req.param('id')))
+app.post('/api/bookmarks/:id/places', (c) => handleBookmarkPlacePost(c.req.raw, c.req.param('id')))
+app.delete('/api/bookmarks/:id/places/:locationId', (c) => handleBookmarkPlaceDelete(c.req.raw, c.req.param('id'), c.req.param('locationId')))
 
 app.get('/api/settings/receipts', (c) => handleReceiptsGet(c.req.raw))
 app.patch('/api/settings/receipts', (c) => handleReceiptsPatch(c.req.raw))
