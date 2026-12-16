@@ -37,6 +37,8 @@ import { sharePage } from "@/lib/share"
 import { api } from "@/lib/api"
 import { BookmarkDialog, BookmarkPanel, type BookmarkCollection } from "./bookmark-controls"
 import { ReportDialog, type ReportTarget } from "@/components/safety-controls"
+import { ResponsesPanel } from "@/components/responses-panel"
+import { OwnerStats, startBoost } from "@/components/owner-stats"
 
 // Minimal global declarations to satisfy TS when Google Maps JS API loads at runtime
 declare global {
@@ -70,6 +72,7 @@ const PREVIEW_ICONS = {
   message: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
   bids: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
   report: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
+  comments: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
 }
 
 function previewIcon(id: string, label: string, paths: string, filled = false) {
@@ -255,6 +258,7 @@ export function MapContainer() {
   const [bookmarkLocation, setBookmarkLocation] = useState<Location | null>(null)
   const [bookmarkNotice, setBookmarkNotice] = useState("")
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
+  const [responsePlace, setResponsePlace] = useState<{ id: string; name: string; ownerId: string } | null>(null)
   
   // Navigation hook
   const routeNavigation = useRouteNavigation()
@@ -299,7 +303,7 @@ export function MapContainer() {
     }
   }, [toast])
 
-  const saveMapLocation = useCallback(async (updates: { name: string; url?: string | null; visibility: "public" | "followers" | "private"; expires_at?: string | null; selectedFollowers?: string[] }) => {
+  const saveMapLocation = useCallback(async (updates: { name: string; url?: string | null; visibility: "public" | "followers" | "private"; expires_at?: string | null; selectedFollowers?: string[]; category?: string }) => {
     if (!editingMapLocation) return
     const { data } = await supabase.auth.getSession()
     const token = data.session?.access_token
@@ -1372,6 +1376,7 @@ export function MapContainer() {
                     
                     ${linkElement}
 
+                    <div id="place-notes-${location.id}" style="margin-top: 8px; font-size: 0.75rem; color: #4b5563;"></div>
                     <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
                       ${previewIcon(`share-location-${location.id}`, "Share", PREVIEW_ICONS.share)}
                       ${previewIcon(`save-location-${location.id}`, "Save", PREVIEW_ICONS.save, true)}
@@ -1380,6 +1385,7 @@ export function MapContainer() {
                       ${canMessage ? previewIcon(`message-button-${location.id}`, "Message", PREVIEW_ICONS.message) : ""}
                       ${isOwnerWithBids ? previewIcon(`view-bids-button-${location.id}`, "View bids", PREVIEW_ICONS.bids) : ""}
                       ${location.user_id !== user?.id ? previewIcon(`report-location-${location.id}`, "Report", PREVIEW_ICONS.report) : ""}
+                      ${previewIcon(`comments-location-${location.id}`, "Comments", PREVIEW_ICONS.comments)}
                     </div>
                     
                     ${location.users && location.user_id !== user?.id ? `
@@ -1434,6 +1440,30 @@ export function MapContainer() {
               }
 
               window.google.maps.event.addListener(infoWindow, 'domready', () => {
+                api("/api/views", { method: "POST", body: JSON.stringify({ targetType: "location", targetId: location.id }) }).catch(() => null)
+                const notes = document.getElementById(`place-notes-${location.id}`)
+                if (notes) {
+                  Promise.all([
+                    api(`/api/comments?targetType=location&targetId=${location.id}`).catch(() => ({ comments: [] })),
+                    api(`/api/locations/${location.id}/review`).catch(() => ({ average: 0, count: 0, reviews: [] })),
+                  ]).then(([commentData, reviewData]) => {
+                    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => (
+                      char === "&" ? "&amp;" : char === "<" ? "&lt;" : char === ">" ? "&gt;" : char === '"' ? "&quot;" : "&#39;"
+                    ))
+                    const reviewLine = reviewData.count ? `${Number(reviewData.average).toFixed(1)} from ${reviewData.count} reviews` : ""
+                    const lines = (commentData.comments || []).slice(0, 3).map((item: { author?: { name?: string | null }; body: string }) => {
+                      const name = escapeHtml(item.author?.name || "Member")
+                      return `<div style="margin-top:4px;"><strong>${name}</strong> ${escapeHtml(item.body)}</div>`
+                    })
+                    notes.innerHTML = [reviewLine, ...lines].filter(Boolean).join("")
+                  })
+                }
+                const commentsButton = document.getElementById(`comments-location-${location.id}`)
+                if (commentsButton) {
+                  commentsButton.addEventListener("click", () => {
+                    setResponsePlace({ id: location.id, name: location.name, ownerId: location.user_id })
+                  })
+                }
                 const reportButton = document.getElementById(`report-location-${location.id}`)
                 if (reportButton) {
                   reportButton.addEventListener('click', () => {
@@ -1486,6 +1516,7 @@ export function MapContainer() {
                         })
                         return
                       }
+                      api("/api/contacts", { method: "POST", body: JSON.stringify({ targetType: "location", targetId: location.id }) }).catch(() => null)
                       setChatPerson({
                         id: location.user_id,
                         name: location.users?.name || "Member",
@@ -1567,7 +1598,7 @@ export function MapContainer() {
           setLocationUrl("")
           setVisibility("private")
         }}
-        onSave={async (validatedUrl: string | null, expiresAt?: string | null, selectedFollowers?: string[], acceptsBids?: boolean) => {  // Receive URL, expires_at, selectedFollowers, and acceptsBids
+        onSave={async (validatedUrl: string | null, expiresAt?: string | null, selectedFollowers?: string[], acceptsBids?: boolean, category?: string, startsAt?: string) => {
           // No need to validate again since dialog already did it
           
           if (!user) {
@@ -1625,6 +1656,8 @@ export function MapContainer() {
                 expires_at: expiresAt,
                 selectedFollowers: selectedFollowers,
                 accepts_bids: acceptsBids,
+                category: category || "other",
+                starts_at: startsAt,
               }),
             })
 
@@ -1794,6 +1827,22 @@ export function MapContainer() {
       />
       
       <ReportDialog target={reportTarget} onOpenChange={(open) => { if (!open) setReportTarget(null) }} />
+      <Dialog open={Boolean(responsePlace)} onOpenChange={(open) => { if (!open) setResponsePlace(null) }}>
+        <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{responsePlace?.name || "Place"}</DialogTitle>
+          </DialogHeader>
+          {responsePlace ? (
+            <>
+              {user?.id === responsePlace.ownerId ? <OwnerStats targetType="location" targetId={responsePlace.id} /> : null}
+              {user?.id === responsePlace.ownerId ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => startBoost("location", responsePlace.id, "week").catch((err) => toast({ title: "Boost could not start", description: err instanceof Error ? err.message : "Try again.", variant: "destructive" }))}>Boost</Button>
+              ) : null}
+              <ResponsesPanel targetType="location" targetId={responsePlace.id} ownerId={responsePlace.ownerId} title={responsePlace.name} />
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <BookmarkDialog
         location={bookmarkLocation}

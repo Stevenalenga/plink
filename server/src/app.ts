@@ -7,8 +7,10 @@ import {
   handleAdminLocationsGet,
   handleAdminNoticesGet,
   handleAdminNoticesPost,
+  handleAdminCommentDelete,
   handleAdminReportPatch,
   handleAdminReportsGet,
+  handleAdminReviewDelete,
   handleAdminProductDelete,
   handleAdminProductsGet,
 } from './routes/admin-manage'
@@ -45,9 +47,12 @@ import {
 } from './routes/conversations'
 import { handleCleanupGet, handleCleanupPost } from './routes/cleanup'
 import { handleFollowerUserDelete, handleFollowerUserGet, handleFollowersGet, handleFollowersPost } from './routes/followers'
+import { handleCommentDelete, handleCommentsGet, handleCommentsPost, handleLocationReviewGet, handleLocationReviewPut } from './routes/comments'
 import { handleLocationPatch, handleLocationsGet, handleLocationsPost } from './routes/locations'
 import { handleRouteDelete, handleRouteGet, handleRoutePatch, handleRoutesGet, handleRoutesPost } from './routes/saved-routes'
-import { handleReceiptsGet, handleReceiptsPatch } from './routes/settings'
+import { handleBoostPost, handleContactPost, handleStatsGet, handleViewPost } from './routes/owner'
+import { handleSearchGet } from './routes/search'
+import { handleAvatarPost, handleProfileGet, handleProfilePatch, handleReceiptsGet, handleReceiptsPatch } from './routes/settings'
 import { handleBlockDelete, handleBlockPost, handleMuteDelete, handleMutePost, handleReportPost, handleSafetyGet } from './routes/safety'
 import {
   handleBookmarkDelete,
@@ -62,7 +67,7 @@ export const app = new Hono()
 app.use('*', cors({
   origin: '*',
   allowHeaders: ['Authorization', 'Content-Type'],
-  allowMethods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 }))
 
 app.get('/health', (c) => c.json({ ok: true, service: 'plink-api' }))
@@ -81,6 +86,8 @@ app.get('/api/admin/notices', (c) => handleAdminNoticesGet(c.req.raw))
 app.post('/api/admin/notices', (c) => handleAdminNoticesPost(c.req.raw))
 app.get('/api/admin/reports', (c) => handleAdminReportsGet(c.req.raw))
 app.patch('/api/admin/reports/:id', (c) => handleAdminReportPatch(c.req.raw, c.req.param('id')))
+app.delete('/api/admin/comments/:id', (c) => handleAdminCommentDelete(c.req.raw, c.req.param('id')))
+app.delete('/api/admin/reviews/:id', (c) => handleAdminReviewDelete(c.req.raw, c.req.param('id')))
 
 app.get('/api/products', (c) => handleProductsGet(c.req.raw))
 app.post('/api/products', (c) => handleProductsPost(c.req.raw))
@@ -111,6 +118,12 @@ app.post('/api/paystack/webhook', async (c) => {
 app.get('/api/locations', (c) => handleLocationsGet(c.req.raw))
 app.post('/api/locations', (c) => handleLocationsPost(c.req.raw))
 app.patch('/api/locations/:id', (c) => handleLocationPatch(c.req.raw, c.req.param('id')))
+app.get('/api/locations/:id/review', (c) => handleLocationReviewGet(c.req.raw, c.req.param('id')))
+app.put('/api/locations/:id/review', (c) => handleLocationReviewPut(c.req.raw, c.req.param('id')))
+
+app.get('/api/comments', (c) => handleCommentsGet(c.req.raw))
+app.post('/api/comments', (c) => handleCommentsPost(c.req.raw))
+app.delete('/api/comments/:id', (c) => handleCommentDelete(c.req.raw, c.req.param('id')))
 
 app.get('/api/routes', (c) => handleRoutesGet(c.req.raw))
 app.post('/api/routes', (c) => handleRoutesPost(c.req.raw))
@@ -138,6 +151,15 @@ app.delete('/api/safety/mutes/:userId', (c) => handleMuteDelete(c.req.raw, c.req
 
 app.get('/api/settings/receipts', (c) => handleReceiptsGet(c.req.raw))
 app.patch('/api/settings/receipts', (c) => handleReceiptsPatch(c.req.raw))
+app.get('/api/settings/profile', (c) => handleProfileGet(c.req.raw))
+app.patch('/api/settings/profile', (c) => handleProfilePatch(c.req.raw))
+app.post('/api/settings/avatar', (c) => handleAvatarPost(c.req.raw))
+
+app.get('/api/search', (c) => handleSearchGet(c.req.raw))
+app.post('/api/views', (c) => handleViewPost(c.req.raw))
+app.post('/api/contacts', (c) => handleContactPost(c.req.raw))
+app.get('/api/stats', (c) => handleStatsGet(c.req.raw))
+app.post('/api/boost', (c) => handleBoostPost(c.req.raw))
 
 app.get('/api/conversations', (c) => handleConversationsGet(c.req.raw))
 app.post('/api/conversations', (c) => handleConversationsPost(c.req.raw))

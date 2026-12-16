@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/button"
 import { ShareButton } from "@/components/share-button"
 import { Flag } from "lucide-react"
 import { ReportDialog, type ReportTarget } from "@/components/safety-controls"
+import { ResponsesPanel } from "@/components/responses-panel"
+import { OwnerStats, startBoost } from "@/components/owner-stats"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -106,6 +108,11 @@ export default function ProductPage() {
   useEffect(() => {
     if (params.id) load()
   }, [params.id, user?.id])
+
+  useEffect(() => {
+    if (!params.id) return
+    api("/api/views", { method: "POST", body: JSON.stringify({ targetType: "product", targetId: params.id }) }).catch(() => null)
+  }, [params.id])
 
   if (!product && !error) return <div className="container py-8 text-sm text-muted-foreground">Loading ad...</div>
   if (!product) return <div className="container py-8 text-sm text-destructive">{error}</div>
@@ -237,12 +244,20 @@ export default function ProductPage() {
               </Tooltip>
             </TooltipProvider>
           ) : null}
+          {user && !isOwner ? (
+            <Button variant="outline" onClick={() => {
+              api("/api/contacts", { method: "POST", body: JSON.stringify({ targetType: "product", targetId: product.id }) }).catch(() => null)
+              router.push(`/messages?with=${product.user_id}`)
+            }}>Message</Button>
+          ) : null}
           {isOwner ? <Button variant="outline" asChild><Link href={`/sellzone/${product.id}/edit`}>Edit</Link></Button> : null}
+          {isOwner ? <Button variant="outline" onClick={() => startBoost("product", product.id, "week").catch((err) => setError(err instanceof Error ? err.message : "Boost could not start."))}>Boost</Button> : null}
           {isOwner ? <Button variant="outline" onClick={removeAd}>Remove</Button> : null}
           <Button variant="outline" asChild><Link href="/sellzone">All ads</Link></Button>
         </div>
       </div>
       <ReportDialog target={reportTarget} onOpenChange={(open) => { if (!open) setReportTarget(null) }} />
+      {isOwner ? <OwnerStats targetType="product" targetId={product.id} /> : null}
       <p className="text-sm text-muted-foreground">
         Ends {new Date(product.expires_at).toLocaleString()}. Editing this ad keeps that date. It moves only when you pay to extend it.
       </p>
@@ -254,6 +269,7 @@ export default function ProductPage() {
         ))}
       </div>
       <p>{product.description}</p>
+      <ResponsesPanel targetType="product" targetId={product.id} ownerId={product.user_id} title={product.title} />
       <p className="text-sm text-muted-foreground">
         {product.price != null ? `${product.currency} ${product.price}` : "No listed price"} · {product.visibility} · pin {product.lat.toFixed(5)}, {product.lng.toFixed(5)}
       </p>

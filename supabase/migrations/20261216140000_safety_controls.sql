@@ -24,7 +24,7 @@ create table if not exists public.reports (
   reason text not null,
   status text not null default 'open',
   created_at timestamptz not null default now(),
-  constraint reports_target_type_check check (target_type in ('user', 'location', 'product', 'message')),
+  constraint reports_target_type_check check (target_type in ('user', 'location', 'product', 'message', 'comment', 'review')),
   constraint reports_status_check check (status in ('open', 'dismissed', 'actioned')),
   constraint reports_reason_check check (char_length(btrim(reason)) between 1 and 500)
 );

@@ -111,7 +111,7 @@ export function LocationDialog({
   setLocationUrl?: (v: string) => void
   setVisibility: (v: "public" | "followers" | "private") => void
   onCancel: () => void
-  onSave: (validatedUrl: string | null, expiresAt?: string | null, selectedFollowers?: string[], acceptsBids?: boolean) => void
+  onSave: (validatedUrl: string | null, expiresAt?: string | null, selectedFollowers?: string[], acceptsBids?: boolean, category?: string, startsAt?: string) => void
   onProductPublished?: (product: { id: string; title: string; lat: number; lng: number; expires_at: string }) => void
   lat?: number | null
   lng?: number | null
@@ -124,6 +124,9 @@ export function LocationDialog({
   const [useSelectiveSharing, setUseSelectiveSharing] = useState(false)
   const [selectedFollowers, setSelectedFollowers] = useState<string[]>([])
   const [acceptsBids, setAcceptsBids] = useState(false)
+  const [category, setCategory] = useState("other")
+  const [startsAt, setStartsAt] = useState("")
+  const [productCategory, setProductCategory] = useState("other")
   const [tab, setTab] = useState("location")
   const [productTitle, setProductTitle] = useState("")
   const [productDescription, setProductDescription] = useState("")
@@ -186,7 +189,7 @@ export function LocationDialog({
     
     // Call onSave with the validated URL, expiration, selected followers, and accepts_bids
     const followersToShare = visibility === 'followers' && useSelectiveSharing ? selectedFollowers : undefined
-    onSave(validatedUrl || null, expiresAt, followersToShare, acceptsBids)
+    onSave(validatedUrl || null, expiresAt, followersToShare, acceptsBids, category, startsAt ? new Date(startsAt).toISOString() : undefined)
   }
 
   useEffect(() => {
@@ -231,6 +234,7 @@ export function LocationDialog({
           lat,
           lng,
           visibility: productVisibility,
+          category: productCategory,
           accepts_bids: acceptsBids,
           accepts_buy: acceptsBuy,
           accepts_exchange: acceptsExchange,
@@ -372,6 +376,16 @@ export function LocationDialog({
             />
 
               <div className="flex flex-col gap-1.5 pt-1">
+              <label className="text-sm text-foreground" htmlFor="place-start">Show starting</label>
+              <input id="place-start" type="datetime-local" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
+              <label className="text-sm text-foreground" htmlFor="place-category">Category</label>
+              <select id="place-category" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={category} onChange={(event) => setCategory(event.target.value)}>
+                <option value="food">Food</option>
+                <option value="shop">Shop</option>
+                <option value="service">Service</option>
+                <option value="event">Event</option>
+                <option value="other">Other</option>
+              </select>
               <Label htmlFor="visibility" className="text-foreground">
                 Visibility
               </Label>
@@ -583,6 +597,16 @@ export function LocationDialog({
                 editing={editingCoordinates}
                 onToggle={() => setEditingCoordinates((value) => !value)}
               />
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="product-category">Category</Label>
+                <select id="product-category" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={productCategory} onChange={(event) => setProductCategory(event.target.value)}>
+                  <option value="food">Food</option>
+                  <option value="shop">Shop</option>
+                  <option value="service">Service</option>
+                  <option value="event">Event</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="product-visibility">Who can view</Label>
                 <Select value={productVisibility} onValueChange={(value: "public" | "followers") => setProductVisibility(value)}>

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAuth, getOptionalAuth } from '../lib/auth'
 import { errorMessage, json } from '../lib/http'
+import { parseCategory } from '../../../lib/categories'
 import { hideFromViewer, loadSafety } from '../lib/safety'
 
 const LOCATION_SELECT = `
@@ -16,13 +17,15 @@ type LocationRow = {
   id: string
   user_id: string
   visibility: string
+  boosted_until?: string | null
+  starts_at?: string | null
 }
 
 function isUuid(value: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 }
 
-function viewerMaySee(location: LocationRow, viewerId: string | null, followingIds: Set<string>, sharedLocationIds: Set<string>) {
+export function viewerMaySee(location: LocationRow, viewerId: string | null, followingIds: Set<string>, sharedLocationIds: Set<string>) {
   if (viewerId && location.user_id === viewerId) return true
   if (location.visibility === 'public') return true
   if (viewerId && sharedLocationIds.has(location.id)) return true
@@ -30,7 +33,7 @@ function viewerMaySee(location: LocationRow, viewerId: string | null, followingI
   return false
 }
 
-async function sharedLocationIdsFor(supabase: SupabaseClient, viewerId: string) {
+export async function sharedLocationIdsFor(supabase: SupabaseClient, viewerId: string) {
   const { data, error } = await supabase
     .from('location_followers')
     .select('location_id')
@@ -59,7 +62,7 @@ async function replaceLocationShares(supabase: SupabaseClient, locationId: strin
   return null
 }
 
-async function followingIdsFor(supabase: SupabaseClient, viewerId: string, ownerIds?: string[]) {
+export async function followingIdsFor(supabase: SupabaseClient, viewerId: string, ownerIds?: string[]) {
   let query = supabase.from('followers').select('following_id').eq('follower_id', viewerId)
   if (ownerIds && ownerIds.length > 0) query = query.in('following_id', ownerIds)
   const { data, error } = await query
@@ -67,7 +70,7 @@ async function followingIdsFor(supabase: SupabaseClient, viewerId: string, owner
   return new Set((data || []).map((row) => row.following_id as string))
 }
 
-async function applySelectiveSharing<T extends LocationRow>(supabase: SupabaseClient, rows: T[], viewerId: string) {
+export async function applySelectiveSharing<T extends LocationRow>(supabase: SupabaseClient, rows: T[], viewerId: string) {
   const sharedIds = rows
     .filter((location) => location.visibility === 'followers' && location.user_id !== viewerId)
     .map((location) => location.id)
@@ -111,7 +114,7 @@ export async function handleLocationsGet(request: Request): Promise<Response> {
     if (!user) {
       query = query.eq('visibility', 'public')
     } else if (ownerId && ownerId === user.id) {
-      query = query.eq('user_id', user.id)
+      query = supabase.from('locations').select(LOCATION_SELECT).eq('user_id', user.id)
     } else if (ownerId) {
       query = query.eq('user_id', ownerId)
       followingIds = await followingIdsFor(supabase, user.id, [ownerId])
@@ -141,6 +144,18 @@ export async function handleLocationsGet(request: Request): Promise<Response> {
       visible = visible.filter((location) => location.user_id === user.id || !hideFromViewer(location.user_id, location.visibility, safety))
     }
 
+    const now = Date.now()
+    visible = visible.filter((location) => {
+      if (user && location.user_id === user.id) return true
+      if (!location.starts_at) return true
+      return new Date(location.starts_at).getTime() <= now
+    })
+    visible.sort((left, right) => {
+      const leftBoost = left.boosted_until && new Date(left.boosted_until).getTime() > now ? 1 : 0
+      const rightBoost = right.boosted_until && new Date(right.boosted_until).getTime() > now ? 1 : 0
+      return rightBoost - leftBoost
+    })
+
     return json(visible)
   } catch (error) {
     return json({ error: errorMessage(error) }, 500)
@@ -153,7 +168,7 @@ export async function handleLocationsPost(request: Request): Promise<Response> {
     if (auth instanceof Response) return auth
     const { user, supabase } = auth
 
-    const { name, lat, lng, visibility = 'private', url, expires_at, selectedFollowers, accepts_bids = false } = await request.json()
+    const { name, lat, lng, visibility = 'private', url, expires_at, selectedFollowers, accepts_bids = false, category, starts_at } = await request.json()
 
     if (!name || typeof lat !== 'number' || typeof lng !== 'number') {
       return json({ error: 'Invalid data' }, 400)
@@ -163,12 +178,17 @@ export async function handleLocationsPost(request: Request): Promise<Response> {
       return json({ error: 'Invalid visibility' }, 400)
     }
 
+    const startsAt = starts_at ? new Date(String(starts_at)) : new Date()
+    if (Number.isNaN(startsAt.getTime())) return json({ error: 'Choose a valid start time.' }, 400)
+
     const locationData: Record<string, unknown> = {
       user_id: user.id,
       name,
       lat,
       lng,
       visibility,
+      category: parseCategory(category),
+      starts_at: startsAt.toISOString(),
     }
 
     if (url !== undefined) locationData.url = url
@@ -206,7 +226,7 @@ export async function handleLocationPatch(request: Request, locationId: string):
     if (auth instanceof Response) return auth
     const { user, supabase } = auth
 
-    const { name, url, visibility, expires_at, selectedFollowers } = await request.json()
+    const { name, url, visibility, expires_at, selectedFollowers, category, starts_at } = await request.json()
 
     const { data: location, error: ownerError } = await supabase
       .from('locations')
@@ -232,6 +252,12 @@ export async function handleLocationPatch(request: Request, locationId: string):
       updateData.visibility = visibility
     }
     if (expires_at !== undefined) updateData.expires_at = expires_at
+    if (category !== undefined) updateData.category = parseCategory(category)
+    if (starts_at !== undefined) {
+      const startsAt = new Date(String(starts_at))
+      if (Number.isNaN(startsAt.getTime())) return json({ error: 'Choose a valid start time.' }, 400)
+      updateData.starts_at = startsAt.toISOString()
+    }
 
     const { data: updatedLocation, error: updateError } = await supabase
       .from('locations')

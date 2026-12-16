@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
 export type ReportTarget = {
-  type: "user" | "location" | "product" | "message"
+  type: "user" | "location" | "product" | "message" | "comment" | "review"
   id: string
   title: string
 }

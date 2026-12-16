@@ -199,21 +199,27 @@ export async function handleAdminReportsGet(request: Request): Promise<Response>
       ...reports.map((row) => row.reporter_id),
       ...idsFor('user'),
     ])]
-    const [peopleResult, placesResult, adsResult, messagesResult] = await Promise.all([
+    const [peopleResult, placesResult, adsResult, messagesResult, commentsResult, reviewsResult] = await Promise.all([
       userIds.length ? gate.admin.from('users').select('id, name, email').in('id', userIds) : Promise.resolve({ data: [], error: null }),
       idsFor('location').length ? gate.admin.from('locations').select('id, name, user_id').in('id', idsFor('location')) : Promise.resolve({ data: [], error: null }),
       idsFor('product').length ? gate.admin.from('products').select('id, title, user_id').in('id', idsFor('product')) : Promise.resolve({ data: [], error: null }),
       idsFor('message').length ? gate.admin.from('direct_messages').select('id, body, sender_id').in('id', idsFor('message')) : Promise.resolve({ data: [], error: null }),
+      idsFor('comment').length ? gate.admin.from('comments').select('id, body, author_id').in('id', idsFor('comment')) : Promise.resolve({ data: [], error: null }),
+      idsFor('review').length ? gate.admin.from('place_reviews').select('id, body, rating, reviewer_id').in('id', idsFor('review')) : Promise.resolve({ data: [], error: null }),
     ])
     if (peopleResult.error) throw peopleResult.error
     if (placesResult.error) throw placesResult.error
     if (adsResult.error) throw adsResult.error
     if (messagesResult.error) throw messagesResult.error
+    if (commentsResult.error) throw commentsResult.error
+    if (reviewsResult.error) throw reviewsResult.error
 
     const people = new Map((peopleResult.data || []).map((person) => [person.id, person]))
     const places = new Map((placesResult.data || []).map((place) => [place.id, place]))
     const ads = new Map((adsResult.data || []).map((ad) => [ad.id, ad]))
     const messages = new Map((messagesResult.data || []).map((message) => [message.id, message]))
+    const comments = new Map((commentsResult.data || []).map((comment) => [comment.id, comment]))
+    const reviews = new Map((reviewsResult.data || []).map((review) => [review.id, review]))
     const senderIds = [...new Set((messagesResult.data || []).map((message) => message.sender_id).filter((id) => !people.has(id)))]
     if (senderIds.length) {
       const { data: senders, error: senderError } = await gate.admin.from('users').select('id, name, email').in('id', senderIds)
@@ -243,6 +249,16 @@ export async function handleAdminReportsGet(request: Request): Promise<Response>
           const excerpt = String(message?.body || '').trim().slice(0, 120)
           targetLabel = excerpt || 'Message'
           subjectUserId = message?.sender_id || null
+        } else if (report.target_type === 'comment') {
+          const comment = comments.get(report.target_id)
+          const excerpt = String(comment?.body || '').trim().slice(0, 120)
+          targetLabel = excerpt || 'Comment'
+          subjectUserId = comment?.author_id || null
+        } else if (report.target_type === 'review') {
+          const review = reviews.get(report.target_id)
+          const excerpt = String(review?.body || '').trim().slice(0, 120)
+          targetLabel = excerpt || (review ? `${review.rating} star review` : 'Review')
+          subjectUserId = review?.reviewer_id || null
         }
         return {
           id: report.id,
@@ -256,6 +272,32 @@ export async function handleAdminReportsGet(request: Request): Promise<Response>
         }
       }),
     })
+  } catch (error) {
+    return json({ error: errorMessage(error) }, 500)
+  }
+}
+
+export async function handleAdminCommentDelete(request: Request, commentId: string): Promise<Response> {
+  try {
+    const gate = await requireSuperAdmin(request)
+    if (gate instanceof Response) return gate
+    if (!UUID.test(commentId)) return json({ error: 'Comment not found.' }, 404)
+    const { error } = await gate.admin.from('comments').delete().eq('id', commentId)
+    if (error) throw error
+    return json({ ok: true })
+  } catch (error) {
+    return json({ error: errorMessage(error) }, 500)
+  }
+}
+
+export async function handleAdminReviewDelete(request: Request, reviewId: string): Promise<Response> {
+  try {
+    const gate = await requireSuperAdmin(request)
+    if (gate instanceof Response) return gate
+    if (!UUID.test(reviewId)) return json({ error: 'Review not found.' }, 404)
+    const { error } = await gate.admin.from('place_reviews').delete().eq('id', reviewId)
+    if (error) throw error
+    return json({ ok: true })
   } catch (error) {
     return json({ error: errorMessage(error) }, 500)
   }

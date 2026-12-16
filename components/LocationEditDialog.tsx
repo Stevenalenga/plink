@@ -22,6 +22,8 @@ interface LocationEditDialogProps {
     visibility: 'public' | 'followers' | 'private';
     expires_at?: string | null;
     selectedFollowers?: string[];
+    category?: string;
+    starts_at?: string;
   }) => void
 }
 
@@ -39,11 +41,14 @@ export function LocationEditDialog({
   const [customHours, setCustomHours] = useState<number>(24)
   const [useSelectiveSharing, setUseSelectiveSharing] = useState(false)
   const [selectedFollowers, setSelectedFollowers] = useState<string[]>([])
+  const [category, setCategory] = useState("other")
+  const [startsAt, setStartsAt] = useState("")
   const { toast } = useToast()
 
   useEffect(() => {
     if (isOpen && location) {
       setName(location.name || "")
+      setCategory((location as { category?: string }).category || "other")
       setUrl(location.url || "")
       setVisibility(location.visibility as any)
       
@@ -138,6 +143,8 @@ export function LocationEditDialog({
     const savedVisibility = visibility === "specific" ? "private" : visibility
     const updatedData = {
       name: name.trim(),
+      category,
+      starts_at: startsAt ? new Date(startsAt).toISOString() : undefined,
       visibility: savedVisibility,
       url: validatedUrl || null,
       expires_at: expiresAt,
@@ -187,6 +194,16 @@ export function LocationEditDialog({
           </div>
 
           <div className="space-y-2">
+            <Label htmlFor="edit-start">Show starting</Label>
+            <input id="edit-start" type="datetime-local" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
+            <Label htmlFor="edit-category">Category</Label>
+            <select id="edit-category" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={category} onChange={(event) => setCategory(event.target.value)}>
+              <option value="food">Food</option>
+              <option value="shop">Shop</option>
+              <option value="service">Service</option>
+              <option value="event">Event</option>
+              <option value="other">Other</option>
+            </select>
             <Label htmlFor="visibility">Visibility</Label>
             <Select 
               value={visibility} 

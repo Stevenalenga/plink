@@ -1,5 +1,6 @@
 import { getAuth } from '../lib/auth'
 import { errorMessage, json } from '../lib/http'
+import { notifySocial } from '../lib/notices'
 import { eitherBlocked } from '../lib/safety'
 
 const FOLLOWER_TYPES = ['followers', 'following'] as const
@@ -81,6 +82,12 @@ export async function handleFollowersPost(request: Request): Promise<Response> {
       throw error
     }
 
+    await notifySocial(supabase, {
+      userId: String(followingId),
+      actorId: user.id,
+      kind: 'follow',
+      sourceId: user.id,
+    })
     return json(data[0])
   } catch (error) {
     return json({ error: errorMessage(error) }, 500)

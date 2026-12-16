@@ -62,7 +62,7 @@ type ReportRow = {
   id: string
   created_at: string
   reason: string
-  targetType: "user" | "location" | "product" | "message"
+  targetType: "user" | "location" | "product" | "message" | "comment" | "review"
   targetId: string
   targetLabel: string
   subjectUserId: string | null
@@ -226,6 +226,12 @@ export default function AdminPage() {
       }
       if (action === "remove" && report.targetType === "product") {
         await adminRequest(`/api/admin/products/${report.targetId}`, session.access_token, { method: "DELETE" })
+      }
+      if (action === "remove" && report.targetType === "comment") {
+        await adminRequest(`/api/admin/comments/${report.targetId}`, session.access_token, { method: "DELETE" })
+      }
+      if (action === "remove" && report.targetType === "review") {
+        await adminRequest(`/api/admin/reviews/${report.targetId}`, session.access_token, { method: "DELETE" })
       }
       await adminRequest(`/api/admin/reports/${report.id}`, session.access_token, {
         method: "PATCH",
@@ -638,7 +644,7 @@ export default function AdminPage() {
                                 Suspend
                               </Button>
                             ) : null}
-                            {report.targetType === "location" || report.targetType === "product" ? (
+                            {report.targetType === "location" || report.targetType === "product" || report.targetType === "comment" || report.targetType === "review" ? (
                               <Button variant="destructive" size="sm" disabled={busy} onClick={() => handleReport(report, "remove")}>
                                 Remove
                               </Button>

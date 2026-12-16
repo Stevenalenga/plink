@@ -1,4 +1,5 @@
 import { getOptionalAuth } from '../lib/auth'
+import { parseCategory } from '../../../lib/categories'
 import { hideFromViewer, loadSafety } from '../lib/safety'
 import { errorMessage, json } from '../lib/http'
 import { createServiceRoleClient } from '../lib/supabase'
@@ -32,7 +33,7 @@ export async function handleProductsGet(request: Request): Promise<Response> {
       if (!user) return json({ error: 'Unauthorized' }, 401)
       query = query.eq('user_id', user.id)
     } else {
-      query = query.eq('status', 'active').gt('expires_at', new Date().toISOString())
+      query = query.eq('status', 'active').gt('expires_at', new Date().toISOString()).or(`starts_at.lte.${new Date().toISOString()},starts_at.is.null`)
     }
 
     const { data, error } = await query
@@ -46,6 +47,13 @@ export async function handleProductsGet(request: Request): Promise<Response> {
         visible.push(withImageUrls(product))
       }
     }
+    const now = Date.now()
+    visible.sort((left, right) => {
+      const leftBoost = left.boosted_until && new Date(left.boosted_until).getTime() > now ? 1 : 0
+      const rightBoost = right.boosted_until && new Date(right.boosted_until).getTime() > now ? 1 : 0
+      if (leftBoost !== rightBoost) return rightBoost - leftBoost
+      return new Date(right.created_at || 0).getTime() - new Date(left.created_at || 0).getTime()
+    })
     return json(visible)
   } catch (error) {
     return json({ error: errorMessage(error) }, 500)
@@ -74,6 +82,9 @@ export async function handleProductsPost(request: Request): Promise<Response> {
 
     const price = body.price === undefined || body.price === null || body.price === '' ? null : Number(body.price)
     if (price !== null && (!Number.isFinite(price) || price < 0)) return json({ error: 'Invalid price' }, 400)
+    if (body.starts_at && Number.isNaN(new Date(String(body.starts_at)).getTime())) {
+      return json({ error: 'Choose a valid start time.' }, 400)
+    }
 
     const { data, error } = await supabase
       .from('products')
@@ -92,6 +103,8 @@ export async function handleProductsPost(request: Request): Promise<Response> {
         contact_links: links,
         status: 'active',
         expires_at: new Date(Date.now() + PRODUCT_LIFETIME_MS).toISOString(),
+        category: parseCategory(body.category),
+        starts_at: body.starts_at ? new Date(String(body.starts_at)).toISOString() : new Date().toISOString(),
       })
       .select(PRODUCT_SELECT)
       .single()
@@ -142,6 +155,9 @@ export async function handleProductPatch(request: Request, productId: string): P
 
     const price = body.price === undefined || body.price === null || body.price === '' ? null : Number(body.price)
     if (price !== null && (!Number.isFinite(price) || price < 0)) return json({ error: 'Invalid price' }, 400)
+    if (body.starts_at && Number.isNaN(new Date(String(body.starts_at)).getTime())) {
+      return json({ error: 'Choose a valid start time.' }, 400)
+    }
 
     const { data, error } = await supabase
       .from('products')
@@ -157,6 +173,8 @@ export async function handleProductPatch(request: Request, productId: string): P
         accepts_buy: body.accepts_buy !== false,
         accepts_exchange: Boolean(body.accepts_exchange),
         contact_links: links,
+        category: parseCategory(body.category),
+        ...(body.starts_at ? { starts_at: new Date(String(body.starts_at)).toISOString() } : {}),
         updated_at: new Date().toISOString(),
       })
       .eq('id', productId)

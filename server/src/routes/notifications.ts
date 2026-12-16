@@ -8,7 +8,7 @@ export async function handleNotificationsGet(request: Request): Promise<Response
     const { user, supabase } = auth
     const { data, error } = await supabase
       .from('notifications')
-      .select('id, product_id, kind, read_at, created_at, products (title)')
+      .select('id, product_id, location_id, actor_id, kind, read_at, created_at, products (title), users!notifications_actor_id_fkey (name)')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(30)

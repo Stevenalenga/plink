@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { MapPin, Users, UserPlus, UserCheck, Map as MapIcon, MessageSquare } from "lucide-react"
 import { PersonControls } from "@/components/safety-controls"
+import { ShareButton } from "@/components/share-button"
 import { formatLocation } from "@/lib/format-coordinates"
 import Link from "next/link"
 
@@ -18,6 +19,7 @@ type ProfileUser = {
   id: string
   name: string | null
   avatar_url: string | null
+  bio?: string | null
 }
 
 type Location = {
@@ -53,7 +55,7 @@ export default function UserProfilePage() {
         // Fetch user info
         const { data: userData, error: userError } = await supabase
           .from("users")
-          .select("id, name, avatar_url")
+          .select("id, name, avatar_url, bio")
           .eq("id", userId)
           .single()
           
@@ -231,7 +233,7 @@ export default function UserProfilePage() {
                 </div>
                 <div>
                   <CardTitle>{profileUser.name || "User"}</CardTitle>
-                  <CardDescription>User Profile</CardDescription>
+                  <CardDescription>{profileUser.bio || "User Profile"}</CardDescription>
                 </div>
               </div>
             </CardHeader>
@@ -252,6 +254,7 @@ export default function UserProfilePage() {
               </div>
             </CardContent>
             <CardFooter className="flex-col items-stretch gap-2">
+              <ShareButton title={profileUser.name || "Profile"} text={profileUser.bio || ""} url={`/users/${profileUser.id}`} />
               {user?.id !== profileUser.id ? (
                 <Button asChild variant="outline" className="w-full">
                   <Link href={user ? `/messages?with=${profileUser.id}` : "/login"}>

@@ -10,13 +10,24 @@ import { Button } from "@/components/ui/button"
 type Notice = {
   id: string
   product_id: string | null
+  location_id?: string | null
+  actor_id?: string | null
   kind: string
   read_at: string | null
   created_at: string
   products?: { title?: string } | Array<{ title?: string }> | null
+  users?: { name?: string | null } | Array<{ name?: string | null }> | null
+}
+
+function personName(item: Notice) {
+  const person = Array.isArray(item.users) ? item.users[0] : item.users
+  return person?.name || "Someone"
 }
 
 function noticeText(item: Notice) {
+  if (item.kind === "follow") return `${personName(item)} followed you.`
+  if (item.kind === "comment") return `${personName(item)} commented.`
+  if (item.kind === "review") return `${personName(item)} left a review.`
   if (item.kind.startsWith("admin_notice:")) {
     const rest = item.kind.slice("admin_notice:".length)
     const split = rest.indexOf(":")
@@ -27,6 +38,14 @@ function noticeText(item: Notice) {
   if (item.kind.startsWith("bid_received")) return `You received a bid on ${name}.`
   if (item.kind.startsWith("bid_accepted")) return `Your bid on ${name} was accepted.`
   return "A product ad is expiring within 24 hours."
+}
+
+function noticeHref(item: Notice) {
+  if (item.kind === "follow" && item.actor_id) return `/users/${item.actor_id}`
+  if (item.location_id) return "/map"
+  if (item.kind.startsWith("admin_notice:")) return "/map"
+  if (item.product_id) return `/sellzone/${item.product_id}`
+  return "/sellzone/mine"
 }
 
 export function NotificationBell() {
@@ -77,7 +96,7 @@ export function NotificationBell() {
             items.map((item) => (
               <Link
                 key={item.id}
-                href={item.kind.startsWith("admin_notice:") ? "/map" : item.product_id ? `/sellzone/${item.product_id}` : "/sellzone/mine"}
+                href={noticeHref(item)}
                 className="block rounded px-2 py-2 text-sm hover:bg-muted"
                 onClick={() => { if (!item.read_at) markRead(item.id); setOpen(false) }}
               >

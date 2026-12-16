@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { MapPin, Settings, Store, Trash2, Users, UserPlus, Edit3, DollarSign } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { ShareButton } from "@/components/share-button"
+import { ProfileEditor } from "@/components/profile-editor"
 import { supabase } from "@/lib/supabase"
 import { api } from "@/lib/api"
 import { MyBidsPanel } from "@/components/MyBidsPanel"
@@ -185,7 +186,7 @@ export default function ProfilePage() {
   const [editingLocation, setEditingLocation] = useState<Location | null>(null)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
 
-  const updateLocation = async (locationId: string, updates: { name: string; url?: string; description?: string; visibility: 'public' | 'followers' | 'private'; expires_at?: string | null; selectedFollowers?: string[] }) => {
+  const updateLocation = async (locationId: string, updates: { name: string; url?: string; description?: string; visibility: 'public' | 'followers' | 'private'; expires_at?: string | null; selectedFollowers?: string[]; category?: string; starts_at?: string }) => {
     try {
       // Use API endpoint to handle both location and followers updates
       const session = await supabase.auth.getSession()
@@ -234,7 +235,7 @@ export default function ProfilePage() {
     setIsEditDialogOpen(true)
   }
 
-  const handleSaveEdit = (updates: { name: string; url?: string; description?: string; visibility: 'public' | 'followers' | 'private'; expires_at?: string | null; selectedFollowers?: string[] }) => {
+  const handleSaveEdit = (updates: { name: string; url?: string; description?: string; visibility: 'public' | 'followers' | 'private'; expires_at?: string | null; selectedFollowers?: string[]; category?: string; starts_at?: string }) => {
     if (editingLocation) {
       updateLocation(editingLocation.id, updates)
     }
@@ -345,6 +346,8 @@ export default function ProfilePage() {
                     <a href="/following">{followingCount} Following</a>
                   </Button>
                 </div>
+                <ProfileEditor />
+                <ShareButton title={personName(user?.user_metadata, user?.email)} url={`/users/${user?.id || ""}`} />
                 <div className="flex items-center justify-between gap-3 border-t pt-3">
                   <div>
                     <p className="text-sm font-medium">Message receipts</p>
@@ -430,6 +433,9 @@ export default function ProfilePage() {
                             )}
                             <div className="flex items-center gap-2 mt-1">
                               <p className="text-xs text-muted-foreground capitalize">{location.visibility}</p>
+                              {(location as { starts_at?: string | null }).starts_at && new Date((location as { starts_at?: string }).starts_at || "").getTime() > Date.now() ? (
+                                <p className="text-xs text-muted-foreground">· Scheduled</p>
+                              ) : null}
                               {(location as any).expires_at && (
                                 <p className="text-xs text-muted-foreground">
                                   • Expires {new Date((location as any).expires_at).toLocaleString()}

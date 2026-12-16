@@ -5,6 +5,7 @@ import Link from "next/link"
 import { api } from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import { ShareButton } from "@/components/share-button"
+import { startBoost } from "@/components/owner-stats"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 type Product = {
@@ -90,6 +91,7 @@ export default function MySellzonePage() {
               <Button variant="outline" size="sm" asChild><Link href={`/sellzone/${product.id}/edit`}>Edit</Link></Button>
               <Button variant="outline" size="sm" onClick={() => removeAd(product.id)}>Remove</Button>
               <Button variant="outline" size="sm" onClick={() => recreate(product.id)}>Recreate</Button>
+              <Button size="sm" variant="outline" onClick={() => startBoost("product", product.id, "week").catch((err) => setError(err instanceof Error ? err.message : "Boost is not available"))}>Boost 1 week</Button>
               <Button size="sm" disabled={!extensions.week} onClick={() => extend(product.id, "week")}>Extend 1 week</Button>
               <Button size="sm" disabled={!extensions.month} onClick={() => extend(product.id, "month")}>1 month</Button>
               <Button size="sm" disabled={!extensions.year} onClick={() => extend(product.id, "year")}>1 year</Button>

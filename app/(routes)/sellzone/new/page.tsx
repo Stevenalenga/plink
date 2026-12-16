@@ -16,6 +16,8 @@ export default function NewProductPage() {
   const [lat, setLat] = useState("")
   const [lng, setLng] = useState("")
   const [visibility, setVisibility] = useState("public")
+  const [category, setCategory] = useState("other")
+  const [startsAt, setStartsAt] = useState("")
   const [contactLabel, setContactLabel] = useState("WhatsApp")
   const [contactUrl, setContactUrl] = useState("")
   const [acceptsBids, setAcceptsBids] = useState(true)
@@ -39,6 +41,8 @@ export default function NewProductPage() {
           lat: Number(lat),
           lng: Number(lng),
           visibility,
+          category,
+          starts_at: startsAt ? new Date(startsAt).toISOString() : undefined,
           accepts_bids: acceptsBids,
           accepts_buy: acceptsBuy,
           accepts_exchange: acceptsExchange,
@@ -68,6 +72,20 @@ export default function NewProductPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={submit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="starts">Show starting</Label>
+              <Input id="starts" type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="category">Category</Label>
+              <select id="category" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={category} onChange={(event) => setCategory(event.target.value)}>
+                <option value="food">Food</option>
+                <option value="shop">Shop</option>
+                <option value="service">Service</option>
+                <option value="event">Event</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="title">Title</Label>
               <Input id="title" value={title} onChange={(event) => setTitle(event.target.value)} required />

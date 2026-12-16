@@ -40,6 +40,8 @@ export default function EditProductPage() {
   const [lat, setLat] = useState("")
   const [lng, setLng] = useState("")
   const [visibility, setVisibility] = useState("public")
+  const [category, setCategory] = useState("other")
+  const [startsAt, setStartsAt] = useState("")
   const [links, setLinks] = useState<Contact[]>([{ label: "WhatsApp", url: "" }])
   const [acceptsBids, setAcceptsBids] = useState(true)
   const [acceptsBuy, setAcceptsBuy] = useState(true)
@@ -60,6 +62,7 @@ export default function EditProductPage() {
         setLat(String(data.lat))
         setLng(String(data.lng))
         setVisibility(data.visibility)
+        setCategory((data as Product & { category?: string }).category || "other")
         setLinks(data.contact_links?.length ? data.contact_links : [{ label: "WhatsApp", url: "" }])
         setAcceptsBids(data.accepts_bids)
         setAcceptsBuy(data.accepts_buy)
@@ -99,6 +102,8 @@ export default function EditProductPage() {
           lat: Number(lat),
           lng: Number(lng),
           visibility,
+          category,
+          starts_at: startsAt ? new Date(startsAt).toISOString() : undefined,
           accepts_bids: acceptsBids,
           accepts_buy: acceptsBuy,
           accepts_exchange: acceptsExchange,
@@ -143,6 +148,20 @@ export default function EditProductPage() {
             <p className="text-sm text-muted-foreground">
               Ends {new Date(product.expires_at).toLocaleString()}. Saving keeps that date. It moves only when you pay to extend this same ad.
             </p>
+            <div className="space-y-2">
+              <Label htmlFor="starts">Show starting</Label>
+              <Input id="starts" type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="category">Category</Label>
+              <select id="category" className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={category} onChange={(event) => setCategory(event.target.value)}>
+                <option value="food">Food</option>
+                <option value="shop">Shop</option>
+                <option value="service">Service</option>
+                <option value="event">Event</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="title">Title</Label>
               <Input id="title" value={title} onChange={(event) => setTitle(event.target.value)} required />

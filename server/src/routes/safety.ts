@@ -4,7 +4,7 @@ import { errorMessage, json } from '../lib/http'
 import { loadSafety } from '../lib/safety'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const TARGETS = new Set(['user', 'location', 'product', 'message'])
+const TARGETS = new Set(['user', 'location', 'product', 'message', 'comment', 'review'])
 
 function otherId(value: string) {
   const id = value.trim().toLowerCase()
@@ -104,6 +104,16 @@ async function targetAllowed(supabase: SupabaseClient, reporterId: string, targe
   }
   if (targetType === 'product') {
     const { data, error } = await supabase.from('products').select('id').eq('id', targetId).maybeSingle()
+    if (error) throw error
+    return Boolean(data)
+  }
+  if (targetType === 'comment') {
+    const { data, error } = await supabase.from('comments').select('id').eq('id', targetId).maybeSingle()
+    if (error) throw error
+    return Boolean(data)
+  }
+  if (targetType === 'review') {
+    const { data, error } = await supabase.from('place_reviews').select('id').eq('id', targetId).maybeSingle()
     if (error) throw error
     return Boolean(data)
   }
