@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { MapPin, Users, UserPlus, UserCheck, Map as MapIcon, MessageSquare } from "lucide-react"
+import { PersonControls } from "@/components/safety-controls"
 import { formatLocation } from "@/lib/format-coordinates"
 import Link from "next/link"
 
@@ -258,6 +259,9 @@ export default function UserProfilePage() {
                     Message
                   </Link>
                 </Button>
+              ) : null}
+              {user && user.id !== profileUser.id ? (
+                <PersonControls userId={profileUser.id} name={profileUser.name || "Member"} />
               ) : null}
               {user && user.id !== profileUser.id && (
                 <Button 

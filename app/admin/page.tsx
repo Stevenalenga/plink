@@ -58,6 +58,17 @@ type NoticeRow = {
   users: Owner
 }
 
+type ReportRow = {
+  id: string
+  created_at: string
+  reason: string
+  targetType: "user" | "location" | "product" | "message"
+  targetId: string
+  targetLabel: string
+  subjectUserId: string | null
+  reporter: { id: string; name: string | null; email: string | null } | null
+}
+
 function formatWhen(value: string | null) {
   if (!value) return "—"
   return new Date(value).toLocaleString()
@@ -95,6 +106,7 @@ export default function AdminPage() {
   const [locations, setLocations] = useState<LocationRow[]>([])
   const [products, setProducts] = useState<ProductRow[]>([])
   const [notices, setNotices] = useState<NoticeRow[]>([])
+  const [reports, setReports] = useState<ReportRow[]>([])
   const [counts, setCounts] = useState({ users: 0, locations: 0, ads: 0 })
   const [loadError, setLoadError] = useState("")
   const [actionError, setActionError] = useState("")
@@ -122,11 +134,12 @@ export default function AdminPage() {
 
   const load = async (token: string) => {
     setLoadError("")
-    const [usersResult, locationsResult, productsResult, noticesResult] = await Promise.all([
+    const [usersResult, locationsResult, productsResult, noticesResult, reportsResult] = await Promise.all([
       adminRequest("/api/admin/users", token).catch((error: Error) => error),
       adminRequest("/api/admin/locations", token).catch((error: Error) => error),
       adminRequest("/api/admin/products", token).catch((error: Error) => error),
       adminRequest("/api/admin/notices", token).catch((error: Error) => error),
+      adminRequest("/api/admin/reports", token).catch((error: Error) => error),
     ])
 
     if (usersResult instanceof Error) setLoadError(usersResult.message)
@@ -149,6 +162,8 @@ export default function AdminPage() {
     }
 
     if (!(noticesResult instanceof Error)) setNotices(noticesResult.notices || [])
+    if (reportsResult instanceof Error) setLoadError(reportsResult.message)
+    else setReports(reportsResult.reports || [])
   }
 
   useEffect(() => {
@@ -182,6 +197,40 @@ export default function AdminPage() {
     setBusyId(id)
     try {
       await adminRequest(path, session.access_token, init)
+      await load(session.access_token)
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : "Request failed")
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleReport = async (report: ReportRow, action: "suspend" | "remove") => {
+    if (!session?.access_token) return
+    const confirmMessage = action === "suspend"
+      ? "Suspend this person and mark the report handled?"
+      : "Remove this and mark the report handled?"
+    if (!window.confirm(confirmMessage)) return
+    setActionError("")
+    setActionNote("")
+    setBusyId(report.id)
+    try {
+      if (action === "suspend" && report.subjectUserId) {
+        await adminRequest(`/api/admin/users/${report.subjectUserId}/suspend`, session.access_token, {
+          method: "POST",
+          body: JSON.stringify({ suspended: true }),
+        })
+      }
+      if (action === "remove" && report.targetType === "location") {
+        await adminRequest(`/api/admin/locations/${report.targetId}`, session.access_token, { method: "DELETE" })
+      }
+      if (action === "remove" && report.targetType === "product") {
+        await adminRequest(`/api/admin/products/${report.targetId}`, session.access_token, { method: "DELETE" })
+      }
+      await adminRequest(`/api/admin/reports/${report.id}`, session.access_token, {
+        method: "PATCH",
+        body: JSON.stringify({ status: "actioned" }),
+      })
       await load(session.access_token)
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Request failed")
@@ -305,10 +354,11 @@ export default function AdminPage() {
         </div>
 
         <Tabs defaultValue="people" className="space-y-6">
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 md:grid-cols-4">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 md:grid-cols-5">
             <TabsTrigger value="people" className="px-4 py-2">People</TabsTrigger>
             <TabsTrigger value="places" className="px-4 py-2">Places</TabsTrigger>
             <TabsTrigger value="ads" className="px-4 py-2">Ads</TabsTrigger>
+            <TabsTrigger value="reports" className="px-4 py-2">Reports</TabsTrigger>
             <TabsTrigger value="notices" className="px-4 py-2">Notices</TabsTrigger>
           </TabsList>
 
@@ -525,6 +575,74 @@ export default function AdminPage() {
                             >
                               Remove
                             </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="reports">
+            <Card>
+              <CardHeader className="space-y-3 p-6">
+                <CardTitle>Reports</CardTitle>
+                <CardDescription>
+                  Review reports from people using the app. Dismiss one that needs no action. Suspend the person, or remove the place or ad, when it breaks the terms.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="px-6 pb-6">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="px-4">Reported</TableHead>
+                      <TableHead className="px-4">From</TableHead>
+                      <TableHead className="px-4">Reason</TableHead>
+                      <TableHead className="px-4 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {reports.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={4} className="px-4 text-muted-foreground">No open reports.</TableCell>
+                      </TableRow>
+                    ) : reports.map((report) => {
+                      const busy = busyId === report.id
+                      const reporter = report.reporter?.name || report.reporter?.email || "Someone"
+                      return (
+                        <TableRow key={report.id}>
+                          <TableCell className="px-4 py-4">
+                            <div className="font-medium">{report.targetLabel}</div>
+                            <div className="text-xs capitalize text-muted-foreground">{report.targetType}</div>
+                          </TableCell>
+                          <TableCell className="px-4 py-4">{reporter}</TableCell>
+                          <TableCell className="max-w-xs px-4 py-4 text-sm">{report.reason}</TableCell>
+                          <TableCell className="space-x-2 px-4 py-4 text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={busy}
+                              onClick={() => runAction(report.id, `/api/admin/reports/${report.id}`, { method: "PATCH", body: JSON.stringify({ status: "dismissed" }) }, "Dismiss this report?")}
+                            >
+                              Dismiss
+                            </Button>
+                            {report.subjectUserId ? (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={busy || report.subjectUserId === user?.id}
+                                onClick={() => handleReport(report, "suspend")}
+                              >
+                                Suspend
+                              </Button>
+                            ) : null}
+                            {report.targetType === "location" || report.targetType === "product" ? (
+                              <Button variant="destructive" size="sm" disabled={busy} onClick={() => handleReport(report, "remove")}>
+                                Remove
+                              </Button>
+                            ) : null}
                           </TableCell>
                         </TableRow>
                       )

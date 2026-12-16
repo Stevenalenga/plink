@@ -2,12 +2,13 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { Check, CheckCheck, CornerUpLeft, Film, ImageIcon, Loader2, Paperclip, Send, Smile, UserRound, X } from "lucide-react"
+import { Check, CheckCheck, CornerUpLeft, Film, Flag, ImageIcon, Loader2, Paperclip, Send, Smile, UserRound, X } from "lucide-react"
 import { api } from "@/lib/api"
 import { supabase } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
+import { PersonControls, ReportDialog } from "@/components/safety-controls"
 
 const EMOJIS = ["😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎", "🤔", "😢", "😭", "😡", "👍", "👎", "🙏", "👏", "🔥", "❤️", "✨", "🎉", "💯", "📍", "📷", "🎁"]
 
@@ -169,6 +170,7 @@ export function ChatWindow({
   const [showReceipts, setShowReceipts] = useState(true)
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null)
   const [highlightedId, setHighlightedId] = useState<string | null>(null)
+  const [reportMessage, setReportMessage] = useState<ChatMessage | null>(null)
   const [panel, setPanel] = useState<"emoji" | "contact" | null>(null)
   const [contactQuery, setContactQuery] = useState("")
   const [contacts, setContacts] = useState<ChatPerson[]>([])
@@ -338,7 +340,7 @@ export function ChatWindow({
             Back
           </Button>
         ) : null}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{personLabel(person)}</p>
           <p className="text-xs text-muted-foreground">
             {request.status === "pending" && sameUser(request.requested_by, currentUserId)
@@ -350,6 +352,7 @@ export function ChatWindow({
                   : "Direct message"}
           </p>
         </div>
+        <PersonControls userId={person.id} name={personLabel(person)} />
       </div>
 
       <div ref={scroller} onScroll={onScroll} className="flex-1 space-y-2 overflow-y-auto px-4 py-3">
@@ -390,6 +393,11 @@ export function ChatWindow({
                   {mine && showReceipts ? <ReceiptMark message={message} /> : null}
                 </p>
               </div>
+              {!mine ? (
+                <Button type="button" size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label="Report message" title="Report message" onClick={() => setReportMessage(message)}>
+                  <Flag className="h-3.5 w-3.5" />
+                </Button>
+              ) : null}
               {!mine && canCompose ? (
                 <Button type="button" size="icon" variant="ghost" className="h-7 w-7 shrink-0" aria-label="Reply" onClick={() => setReplyTo(message)}>
                   <CornerUpLeft className="h-3.5 w-3.5" />
@@ -532,6 +540,10 @@ export function ChatWindow({
           />
         </form>
       )}
+      <ReportDialog
+        target={reportMessage ? { type: "message", id: reportMessage.id, title: "this message" } : null}
+        onOpenChange={(open) => { if (!open) setReportMessage(null) }}
+      />
     </div>
   )
 }

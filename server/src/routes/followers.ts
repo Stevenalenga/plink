@@ -1,5 +1,6 @@
 import { getAuth } from '../lib/auth'
 import { errorMessage, json } from '../lib/http'
+import { eitherBlocked } from '../lib/safety'
 
 const FOLLOWER_TYPES = ['followers', 'following'] as const
 
@@ -61,6 +62,9 @@ export async function handleFollowersPost(request: Request): Promise<Response> {
     const { followingId } = await request.json()
     if (!followingId) return json({ error: 'followingId is required' }, 400)
     if (followingId === user.id) return json({ error: 'Cannot follow yourself' }, 400)
+    if (await eitherBlocked(supabase, user.id, String(followingId))) {
+      return json({ error: 'You cannot follow this person.' }, 403)
+    }
 
     const { data, error } = await supabase
       .from('followers')

@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAuth } from '../lib/auth'
 import { errorMessage, json } from '../lib/http'
 import { supabaseUrl } from '../lib/supabase'
+import { eitherBlocked, loadSafety } from '../lib/safety'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -189,15 +190,23 @@ export async function handleConversationsGet(request: Request): Promise<Response
       .limit(50)
     if (error) throw error
 
-    const rows = (data || []) as ConversationRow[]
+    const safety = await loadSafety(supabase, user.id)
+    const rows = ((data || []) as ConversationRow[]).filter((row) => {
+      const personId = otherId(row, user.id).toLowerCase()
+      return !safety.blocked.has(personId) && !safety.blockedBy.has(personId)
+    })
     if (rows.length === 0) return json({ conversations: [], unread: 0 })
 
     const ids = rows.map((row) => row.id)
-    if (await sharesReceipts(supabase, user.id)) {
+    const audibleIds = ids.filter((id) => {
+      const row = rows.find((item) => item.id === id)
+      return row ? !safety.muted.has(otherId(row, user.id).toLowerCase()) : false
+    })
+    if (audibleIds.length > 0 && await sharesReceipts(supabase, user.id)) {
       await supabase
         .from('direct_messages')
         .update({ delivered_at: new Date().toISOString() })
-        .in('conversation_id', ids)
+        .in('conversation_id', audibleIds)
         .neq('sender_id', user.id)
         .is('delivered_at', null)
     }
@@ -228,7 +237,8 @@ export async function handleConversationsGet(request: Request): Promise<Response
 
     let unread = 0
     const conversations = rows.map((row) => {
-      const count = unreadByConversation.get(row.id) || 0
+      const muted = safety.muted.has(otherId(row, user.id).toLowerCase())
+      const count = muted ? 0 : unreadByConversation.get(row.id) || 0
       unread += count
       const personId = otherId(row, user.id)
       const person = people.get(personId) || { id: personId, name: null, avatar_url: null }
@@ -267,6 +277,7 @@ export async function handleConversationsPost(request: Request): Promise<Respons
       .maybeSingle()
     if (personError) throw personError
     if (!person) return json({ error: 'That person could not be found.' }, 404)
+    if (await eitherBlocked(supabase, user.id, other)) return json({ error: 'You cannot message this person.' }, 403)
 
     const [userLow, userHigh] = orderedPair(user.id, other)
     const open = await canMessageFreely(supabase, user.id, other)
@@ -333,6 +344,9 @@ export async function handleConversationMessagesGet(request: Request, conversati
     const found = await participantConversation(supabase, conversationId)
     if (!found) return json({ error: 'Conversation not found.' }, 404)
     const conversation = await withCurrentAccess(supabase, found, user.id)
+    if (await eitherBlocked(supabase, user.id, otherId(conversation, user.id))) {
+      return json({ error: 'This conversation is not available.' }, 403)
+    }
 
     const { data, error } = await supabase
       .from('direct_messages')
@@ -500,6 +514,9 @@ export async function handleConversationMessagesPost(request: Request, conversat
     const found = await participantConversation(supabase, conversationId)
     if (!found) return json({ error: 'Conversation not found.' }, 404)
     const conversation = await withCurrentAccess(supabase, found, user.id)
+    if (await eitherBlocked(supabase, user.id, otherId(conversation, user.id))) {
+      return json({ error: 'You cannot message this person.' }, 403)
+    }
     if (conversation.status === 'declined') {
       return json({ error: 'This message request was declined.' }, 403)
     }
@@ -546,6 +563,9 @@ export async function handleConversationPatch(request: Request, conversationId: 
 
     const conversation = await participantConversation(supabase, conversationId)
     if (!conversation) return json({ error: 'Conversation not found.' }, 404)
+    if (await eitherBlocked(supabase, user.id, otherId(conversation, user.id))) {
+      return json({ error: 'This conversation is not available.' }, 403)
+    }
     if (conversation.status !== 'pending') return json({ error: 'This request is already decided.' }, 400)
     if (!conversation.requested_by || sameId(conversation.requested_by, user.id)) {
       return json({ error: 'Only the other person can accept or decline this request.' }, 403)

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAuth, getOptionalAuth } from '../lib/auth'
 import { errorMessage, json } from '../lib/http'
+import { hideFromViewer, loadSafety } from '../lib/safety'
 
 const LOCATION_SELECT = `
   *,
@@ -134,7 +135,11 @@ export async function handleLocationsGet(request: Request): Promise<Response> {
     if (error) throw error
 
     let visible = ((data || []) as LocationRow[]).filter((location) => viewerMaySee(location, user?.id || null, followingIds, sharedIds))
-    if (user) visible = await applySelectiveSharing(supabase, visible, user.id)
+    if (user) {
+      visible = await applySelectiveSharing(supabase, visible, user.id)
+      const safety = await loadSafety(supabase, user.id)
+      visible = visible.filter((location) => location.user_id === user.id || !hideFromViewer(location.user_id, location.visibility, safety))
+    }
 
     return json(visible)
   } catch (error) {

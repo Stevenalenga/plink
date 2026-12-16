@@ -8,6 +8,9 @@ import { useUser } from "@/hooks/use-user"
 import { useToast } from "@/hooks/use-toast"
 import { Button } from "@/components/ui/button"
 import { ShareButton } from "@/components/share-button"
+import { Flag } from "lucide-react"
+import { ReportDialog, type ReportTarget } from "@/components/safety-controls"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
@@ -84,6 +87,7 @@ export default function ProductPage() {
   const [thread, setThread] = useState<{ arrangement: Arrangement; messages: Message[] } | null>(null)
   const [message, setMessage] = useState("")
   const [meetupNote, setMeetupNote] = useState("")
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
 
   const load = () => {
     api(`/api/products/${params.id}`)
@@ -215,11 +219,30 @@ export default function ProductPage() {
         <h1 className="text-3xl font-bold">{product.title}</h1>
         <div className="flex flex-wrap justify-end gap-2">
           <ShareButton title={product.title} text={product.description} url={`/sellzone/${product.id}`} />
+          {user && !isOwner ? (
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label="Report this ad"
+                    onClick={() => setReportTarget({ type: "product", id: product.id, title: product.title })}
+                  >
+                    <Flag className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Report this ad</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : null}
           {isOwner ? <Button variant="outline" asChild><Link href={`/sellzone/${product.id}/edit`}>Edit</Link></Button> : null}
           {isOwner ? <Button variant="outline" onClick={removeAd}>Remove</Button> : null}
           <Button variant="outline" asChild><Link href="/sellzone">All ads</Link></Button>
         </div>
       </div>
+      <ReportDialog target={reportTarget} onOpenChange={(open) => { if (!open) setReportTarget(null) }} />
       <p className="text-sm text-muted-foreground">
         Ends {new Date(product.expires_at).toLocaleString()}. Editing this ad keeps that date. It moves only when you pay to extend it.
       </p>

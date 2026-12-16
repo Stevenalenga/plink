@@ -36,6 +36,7 @@ import { sellAdInRegion } from "@/lib/map-regions"
 import { sharePage } from "@/lib/share"
 import { api } from "@/lib/api"
 import { BookmarkDialog, BookmarkPanel, type BookmarkCollection } from "./bookmark-controls"
+import { ReportDialog, type ReportTarget } from "@/components/safety-controls"
 
 // Minimal global declarations to satisfy TS when Google Maps JS API loads at runtime
 declare global {
@@ -68,6 +69,7 @@ const PREVIEW_ICONS = {
   bid: '<line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
   message: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
   bids: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
+  report: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
 }
 
 function previewIcon(id: string, label: string, paths: string, filled = false) {
@@ -252,6 +254,7 @@ export function MapContainer() {
   const [activeCollectionId, setActiveCollectionId] = useState<string | null>(null)
   const [bookmarkLocation, setBookmarkLocation] = useState<Location | null>(null)
   const [bookmarkNotice, setBookmarkNotice] = useState("")
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
   
   // Navigation hook
   const routeNavigation = useRouteNavigation()
@@ -1376,6 +1379,7 @@ export function MapContainer() {
                       ${canBid ? previewIcon(`bid-button-${location.id}`, "Place a bid", PREVIEW_ICONS.bid) : ""}
                       ${canMessage ? previewIcon(`message-button-${location.id}`, "Message", PREVIEW_ICONS.message) : ""}
                       ${isOwnerWithBids ? previewIcon(`view-bids-button-${location.id}`, "View bids", PREVIEW_ICONS.bids) : ""}
+                      ${location.user_id !== user?.id ? previewIcon(`report-location-${location.id}`, "Report", PREVIEW_ICONS.report) : ""}
                     </div>
                     
                     ${location.users && location.user_id !== user?.id ? `
@@ -1430,6 +1434,16 @@ export function MapContainer() {
               }
 
               window.google.maps.event.addListener(infoWindow, 'domready', () => {
+                const reportButton = document.getElementById(`report-location-${location.id}`)
+                if (reportButton) {
+                  reportButton.addEventListener('click', () => {
+                    if (!user) {
+                      toast({ title: "Sign in to report this place", description: "Reports go to an administrator." })
+                      return
+                    }
+                    setReportTarget({ type: "location", id: location.id, title: location.name })
+                  })
+                }
                 const saveButton = document.getElementById(`save-location-${location.id}`)
                 if (saveButton) {
                   saveButton.addEventListener('click', () => {
@@ -1779,6 +1793,8 @@ export function MapContainer() {
         }}
       />
       
+      <ReportDialog target={reportTarget} onOpenChange={(open) => { if (!open) setReportTarget(null) }} />
+
       <BookmarkDialog
         location={bookmarkLocation}
         collections={collections}

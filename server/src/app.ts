@@ -7,6 +7,8 @@ import {
   handleAdminLocationsGet,
   handleAdminNoticesGet,
   handleAdminNoticesPost,
+  handleAdminReportPatch,
+  handleAdminReportsGet,
   handleAdminProductDelete,
   handleAdminProductsGet,
 } from './routes/admin-manage'
@@ -46,6 +48,7 @@ import { handleFollowerUserDelete, handleFollowerUserGet, handleFollowersGet, ha
 import { handleLocationPatch, handleLocationsGet, handleLocationsPost } from './routes/locations'
 import { handleRouteDelete, handleRouteGet, handleRoutePatch, handleRoutesGet, handleRoutesPost } from './routes/saved-routes'
 import { handleReceiptsGet, handleReceiptsPatch } from './routes/settings'
+import { handleBlockDelete, handleBlockPost, handleMuteDelete, handleMutePost, handleReportPost, handleSafetyGet } from './routes/safety'
 import {
   handleBookmarkDelete,
   handleBookmarkPlaceDelete,
@@ -76,6 +79,8 @@ app.get('/api/admin/products', (c) => handleAdminProductsGet(c.req.raw))
 app.delete('/api/admin/products/:id', (c) => handleAdminProductDelete(c.req.raw, c.req.param('id')))
 app.get('/api/admin/notices', (c) => handleAdminNoticesGet(c.req.raw))
 app.post('/api/admin/notices', (c) => handleAdminNoticesPost(c.req.raw))
+app.get('/api/admin/reports', (c) => handleAdminReportsGet(c.req.raw))
+app.patch('/api/admin/reports/:id', (c) => handleAdminReportPatch(c.req.raw, c.req.param('id')))
 
 app.get('/api/products', (c) => handleProductsGet(c.req.raw))
 app.post('/api/products', (c) => handleProductsPost(c.req.raw))
@@ -123,6 +128,13 @@ app.post('/api/bookmarks', (c) => handleBookmarksPost(c.req.raw))
 app.delete('/api/bookmarks/:id', (c) => handleBookmarkDelete(c.req.raw, c.req.param('id')))
 app.post('/api/bookmarks/:id/places', (c) => handleBookmarkPlacePost(c.req.raw, c.req.param('id')))
 app.delete('/api/bookmarks/:id/places/:locationId', (c) => handleBookmarkPlaceDelete(c.req.raw, c.req.param('id'), c.req.param('locationId')))
+
+app.get('/api/safety', (c) => handleSafetyGet(c.req.raw))
+app.post('/api/safety', (c) => handleReportPost(c.req.raw))
+app.post('/api/safety/blocks/:userId', (c) => handleBlockPost(c.req.raw, c.req.param('userId')))
+app.delete('/api/safety/blocks/:userId', (c) => handleBlockDelete(c.req.raw, c.req.param('userId')))
+app.post('/api/safety/mutes/:userId', (c) => handleMutePost(c.req.raw, c.req.param('userId')))
+app.delete('/api/safety/mutes/:userId', (c) => handleMuteDelete(c.req.raw, c.req.param('userId')))
 
 app.get('/api/settings/receipts', (c) => handleReceiptsGet(c.req.raw))
 app.patch('/api/settings/receipts', (c) => handleReceiptsPatch(c.req.raw))

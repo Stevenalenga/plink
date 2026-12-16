@@ -1,4 +1,5 @@
 import { getOptionalAuth } from '../lib/auth'
+import { hideFromViewer, loadSafety } from '../lib/safety'
 import { errorMessage, json } from '../lib/http'
 import { createServiceRoleClient } from '../lib/supabase'
 import {
@@ -37,8 +38,10 @@ export async function handleProductsGet(request: Request): Promise<Response> {
     const { data, error } = await query
     if (error) throw error
 
+    const safety = user && scope !== 'mine' ? await loadSafety(supabase, user.id) : null
     const visible = []
     for (const product of data || []) {
+      if (safety && product.user_id !== user?.id && hideFromViewer(product.user_id, product.visibility, safety)) continue
       if (scope === 'mine' || await viewerCanSee(supabase, product, user?.id || null)) {
         visible.push(withImageUrls(product))
       }
@@ -217,6 +220,10 @@ export async function handleProductGet(request: Request, productId: string): Pro
     if (error) throw error
     if (!data) return json({ error: 'Product not found' }, 404)
     if (!(await viewerCanSee(supabase, data, user?.id || null))) return json({ error: 'Product not found' }, 404)
+    if (user && data.user_id !== user.id) {
+      const safety = await loadSafety(supabase, user.id)
+      if (hideFromViewer(data.user_id, data.visibility, safety)) return json({ error: 'Product not found' }, 404)
+    }
 
     const [{ data: bids }, { data: offers }, { data: arrangements }] = await Promise.all([
       supabase.from('product_bids').select('*').eq('product_id', productId).order('created_at', { ascending: false }),

@@ -171,3 +171,108 @@ export async function handleAdminNoticesPost(request: Request): Promise<Response
     return json({ error: errorMessage(error) }, 500)
   }
 }
+
+type ReportRow = {
+  id: string
+  reporter_id: string
+  target_type: string
+  target_id: string
+  reason: string
+  status: string
+  created_at: string
+}
+
+export async function handleAdminReportsGet(request: Request): Promise<Response> {
+  try {
+    const gate = await requireSuperAdmin(request)
+    if (gate instanceof Response) return gate
+    const { data, error } = await gate.admin
+      .from('reports')
+      .select('id, reporter_id, target_type, target_id, reason, status, created_at')
+      .eq('status', 'open')
+      .order('created_at', { ascending: false })
+      .limit(100)
+    if (error) throw error
+    const reports = (data || []) as ReportRow[]
+    const idsFor = (type: string) => [...new Set(reports.filter((row) => row.target_type === type).map((row) => row.target_id))]
+    const userIds = [...new Set([
+      ...reports.map((row) => row.reporter_id),
+      ...idsFor('user'),
+    ])]
+    const [peopleResult, placesResult, adsResult, messagesResult] = await Promise.all([
+      userIds.length ? gate.admin.from('users').select('id, name, email').in('id', userIds) : Promise.resolve({ data: [], error: null }),
+      idsFor('location').length ? gate.admin.from('locations').select('id, name, user_id').in('id', idsFor('location')) : Promise.resolve({ data: [], error: null }),
+      idsFor('product').length ? gate.admin.from('products').select('id, title, user_id').in('id', idsFor('product')) : Promise.resolve({ data: [], error: null }),
+      idsFor('message').length ? gate.admin.from('direct_messages').select('id, body, sender_id').in('id', idsFor('message')) : Promise.resolve({ data: [], error: null }),
+    ])
+    if (peopleResult.error) throw peopleResult.error
+    if (placesResult.error) throw placesResult.error
+    if (adsResult.error) throw adsResult.error
+    if (messagesResult.error) throw messagesResult.error
+
+    const people = new Map((peopleResult.data || []).map((person) => [person.id, person]))
+    const places = new Map((placesResult.data || []).map((place) => [place.id, place]))
+    const ads = new Map((adsResult.data || []).map((ad) => [ad.id, ad]))
+    const messages = new Map((messagesResult.data || []).map((message) => [message.id, message]))
+    const senderIds = [...new Set((messagesResult.data || []).map((message) => message.sender_id).filter((id) => !people.has(id)))]
+    if (senderIds.length) {
+      const { data: senders, error: senderError } = await gate.admin.from('users').select('id, name, email').in('id', senderIds)
+      if (senderError) throw senderError
+      for (const person of senders || []) people.set(person.id, person)
+    }
+
+    return json({
+      reports: reports.map((report) => {
+        const reporter = people.get(report.reporter_id) || null
+        let targetLabel = 'Removed'
+        let subjectUserId: string | null = null
+        if (report.target_type === 'user') {
+          const person = people.get(report.target_id)
+          targetLabel = person?.name || person?.email || 'Person'
+          subjectUserId = report.target_id
+        } else if (report.target_type === 'location') {
+          const place = places.get(report.target_id)
+          targetLabel = place?.name || 'Place'
+          subjectUserId = place?.user_id || null
+        } else if (report.target_type === 'product') {
+          const ad = ads.get(report.target_id)
+          targetLabel = ad?.title || 'Ad'
+          subjectUserId = ad?.user_id || null
+        } else if (report.target_type === 'message') {
+          const message = messages.get(report.target_id)
+          const excerpt = String(message?.body || '').trim().slice(0, 120)
+          targetLabel = excerpt || 'Message'
+          subjectUserId = message?.sender_id || null
+        }
+        return {
+          id: report.id,
+          created_at: report.created_at,
+          reason: report.reason,
+          targetType: report.target_type,
+          targetId: report.target_id,
+          targetLabel,
+          subjectUserId,
+          reporter: reporter ? { id: reporter.id, name: reporter.name, email: reporter.email } : null,
+        }
+      }),
+    })
+  } catch (error) {
+    return json({ error: errorMessage(error) }, 500)
+  }
+}
+
+export async function handleAdminReportPatch(request: Request, reportId: string): Promise<Response> {
+  try {
+    const gate = await requireSuperAdmin(request)
+    if (gate instanceof Response) return gate
+    if (!UUID.test(reportId)) return json({ error: 'Report not found.' }, 404)
+    const body = await request.json() as { status?: unknown }
+    const status = body.status === 'dismissed' || body.status === 'actioned' ? body.status : ''
+    if (!status) return json({ error: 'Dismiss the report or mark it handled.' }, 400)
+    const { error } = await gate.admin.from('reports').update({ status }).eq('id', reportId).eq('status', 'open')
+    if (error) throw error
+    return json({ ok: true, status })
+  } catch (error) {
+    return json({ error: errorMessage(error) }, 500)
+  }
+}
