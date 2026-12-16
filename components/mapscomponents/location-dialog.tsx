@@ -12,6 +12,7 @@ import { Check, Pencil } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FollowerSelector } from "@/components/FollowerSelector"
 import { api } from "@/lib/api"
+import { isAuthError } from "@/lib/error-manager"
 
 function CoordinateFields({
   lat,
@@ -270,7 +271,7 @@ export function LocationDialog({
       onCancel()
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not publish the product"
-      if (message === "Unauthorized") {
+      if (isAuthError(error)) {
         toast({ title: "Login required", description: "Sign in to publish a product.", variant: "destructive" })
         router.push("/login")
         return

@@ -4,6 +4,7 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Header } from "@/components/header"
 import { UserProvider } from "@/components/user-provider"
+import { ErrorReporter } from "@/components/error-reporter"
 import { Toaster } from "@/components/ui/toaster"
 import { NEXT_PUBLIC_GOOGLE_MAPS_API_KEY } from "@/app/env"
 
@@ -26,6 +27,7 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <UserProvider>
             {children}
+            <ErrorReporter />
             <Toaster />
           </UserProvider>
         </ThemeProvider>

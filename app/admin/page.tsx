@@ -51,6 +51,18 @@ type ProductRow = {
   users: Owner
 }
 
+type AppErrorRow = {
+  id: string
+  created_at: string
+  source: "client" | "server"
+  message: string
+  detail: string | null
+  path: string | null
+  status: number | null
+  user_id: string | null
+  context: { action?: string } | null
+}
+
 type NoticeRow = {
   id: string
   created_at: string
@@ -77,6 +89,12 @@ function formatWhen(value: string | null) {
 function ownerLabel(owner: Owner) {
   const person = Array.isArray(owner) ? owner[0] : owner
   return person?.name || person?.email || "—"
+}
+
+function errorWhere(row: AppErrorRow) {
+  const action = row.context && typeof row.context === "object" ? row.context.action : undefined
+  if (row.path && action) return `${row.path} · ${action}`
+  return row.path || action || "—"
 }
 
 function isSuspended(value: string | null) {
@@ -107,6 +125,8 @@ export default function AdminPage() {
   const [products, setProducts] = useState<ProductRow[]>([])
   const [notices, setNotices] = useState<NoticeRow[]>([])
   const [reports, setReports] = useState<ReportRow[]>([])
+  const [appErrors, setAppErrors] = useState<AppErrorRow[]>([])
+  const [errorsNote, setErrorsNote] = useState("")
   const [counts, setCounts] = useState({ users: 0, locations: 0, ads: 0 })
   const [loadError, setLoadError] = useState("")
   const [actionError, setActionError] = useState("")
@@ -134,12 +154,13 @@ export default function AdminPage() {
 
   const load = async (token: string) => {
     setLoadError("")
-    const [usersResult, locationsResult, productsResult, noticesResult, reportsResult] = await Promise.all([
+    const [usersResult, locationsResult, productsResult, noticesResult, reportsResult, errorsResult] = await Promise.all([
       adminRequest("/api/admin/users", token).catch((error: Error) => error),
       adminRequest("/api/admin/locations", token).catch((error: Error) => error),
       adminRequest("/api/admin/products", token).catch((error: Error) => error),
       adminRequest("/api/admin/notices", token).catch((error: Error) => error),
       adminRequest("/api/admin/reports", token).catch((error: Error) => error),
+      adminRequest("/api/admin/errors", token).catch((error: Error) => error),
     ])
 
     if (usersResult instanceof Error) setLoadError(usersResult.message)
@@ -164,6 +185,12 @@ export default function AdminPage() {
     if (!(noticesResult instanceof Error)) setNotices(noticesResult.notices || [])
     if (reportsResult instanceof Error) setLoadError(reportsResult.message)
     else setReports(reportsResult.reports || [])
+
+    if (errorsResult instanceof Error) setErrorsNote(errorsResult.message)
+    else {
+      setErrorsNote("")
+      setAppErrors(errorsResult.errors || [])
+    }
   }
 
   useEffect(() => {
@@ -360,12 +387,13 @@ export default function AdminPage() {
         </div>
 
         <Tabs defaultValue="people" className="space-y-6">
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 md:grid-cols-5">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 p-1 md:grid-cols-3 xl:grid-cols-6">
             <TabsTrigger value="people" className="px-4 py-2">People</TabsTrigger>
             <TabsTrigger value="places" className="px-4 py-2">Places</TabsTrigger>
             <TabsTrigger value="ads" className="px-4 py-2">Ads</TabsTrigger>
             <TabsTrigger value="reports" className="px-4 py-2">Reports</TabsTrigger>
             <TabsTrigger value="notices" className="px-4 py-2">Notices</TabsTrigger>
+            <TabsTrigger value="errors" className="px-4 py-2">Errors</TabsTrigger>
           </TabsList>
 
           <TabsContent value="people">
@@ -719,6 +747,34 @@ export default function AdminPage() {
                 </CardContent>
               </Card>
             </div>
+          </TabsContent>
+
+          <TabsContent value="errors">
+            <Card>
+              <CardHeader className="space-y-3 p-6">
+                <CardTitle>Errors</CardTitle>
+                <CardDescription>
+                  Messages people were shown, and unexpected failures on the server. The newest 100 are kept here so you can see what went wrong.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 px-6 pb-6">
+                {errorsNote ? <p className="text-sm text-destructive">{errorsNote}</p> : null}
+                {!errorsNote && appErrors.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No errors recorded yet.</p>
+                ) : appErrors.map((item) => (
+                  <div key={item.id} className="space-y-1 border-b pb-4 last:border-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={item.source === "server" ? "destructive" : "secondary"}>{item.source}</Badge>
+                      {item.status ? <Badge variant="outline">{item.status}</Badge> : null}
+                      <span className="text-xs text-muted-foreground">{formatWhen(item.created_at)}</span>
+                    </div>
+                    <p className="text-sm">{item.message}</p>
+                    {item.detail ? <p className="break-words text-xs text-muted-foreground">{item.detail}</p> : null}
+                    <p className="text-xs text-muted-foreground">{errorWhere(item)}</p>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
 

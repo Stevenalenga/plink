@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
 import { api } from "@/lib/api"
+import { isAuthError } from "@/lib/error-manager"
 import { Loader2, DollarSign, Clock, MessageSquare, X } from "lucide-react"
 
 interface BidDialogProps {
@@ -109,8 +110,9 @@ export function BidDialog({
       onOpenChange(false)
       onBidCreated?.()
     } catch (error: unknown) {
-      const raw = error instanceof Error ? error.message : "The bid could not be saved."
-      const description = raw === "Unauthorized" || raw === "Invalid token" ? "Sign in to place a bid." : raw
+      const description = isAuthError(error)
+        ? "Sign in to place a bid."
+        : error instanceof Error ? error.message : "The bid could not be saved."
       toast({
         title: "Bid not saved",
         description,

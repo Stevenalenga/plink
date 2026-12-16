@@ -7,6 +7,8 @@ import type {
   ToastActionElement,
   ToastProps,
 } from "@/components/ui/toast"
+import { rawErrorMessage, userFacingMessage } from "@/lib/error-manager"
+import { reportShownError } from "@/lib/report-error"
 
 const TOAST_LIMIT = 1
 const TOAST_REMOVE_DELAY = 1000000
@@ -142,8 +144,31 @@ function dispatch(action: Action) {
 
 type Toast = Omit<ToasterToast, "id">
 
+function presentError(props: Toast): Toast {
+  if (props.variant !== "destructive") return props
+  const title = typeof props.title === "string" ? props.title.trim() : ""
+  const description = typeof props.description === "string" ? props.description.trim() : ""
+  const shownDescription = description ? userFacingMessage(description) : ""
+  const shownTitle = description ? title : title ? userFacingMessage(title) : ""
+  const message = [shownTitle, shownDescription].filter(Boolean).join(" — ")
+  if (message && typeof window !== "undefined") {
+    const original = [title, description].filter(Boolean).join(" — ")
+    reportShownError({
+      message,
+      detail: original === message ? undefined : original,
+      path: window.location.pathname,
+    })
+  }
+  return {
+    ...props,
+    title: shownTitle || props.title,
+    description: description ? shownDescription : props.description,
+  }
+}
+
 function toast({ ...props }: Toast) {
   const id = genId()
+  props = presentError(props)
 
   const update = (props: ToasterToast) =>
     dispatch({
@@ -191,4 +216,15 @@ function useToast() {
   }
 }
 
-export { useToast, toast }
+function notifyError(title: string, error?: unknown) {
+  const raw = rawErrorMessage(error)
+  const description = raw ? userFacingMessage(raw) : "Please try again."
+  const repeatsTitle = description.toLowerCase().startsWith(title.toLowerCase())
+  toast({
+    title: repeatsTitle ? undefined : title,
+    description,
+    variant: "destructive",
+  })
+}
+
+export { useToast, toast, notifyError }

@@ -51,6 +51,9 @@ import { handleCommentDelete, handleCommentsGet, handleCommentsPost, handleLocat
 import { handleLocationPatch, handleLocationsGet, handleLocationsPost } from './routes/locations'
 import { handleRouteDelete, handleRouteGet, handleRoutePatch, handleRoutesGet, handleRoutesPost } from './routes/saved-routes'
 import { handleBoostPost, handleContactPost, handleStatsGet, handleViewPost } from './routes/owner'
+import { userFacingMessage } from '../../lib/error-manager'
+import { recordError } from './lib/error-log'
+import { handleAdminErrorsGet, handleErrorReport } from './routes/errors'
 import { handleSearchGet } from './routes/search'
 import { handleAvatarPost, handleProfileGet, handleProfilePatch, handleReceiptsGet, handleReceiptsPatch } from './routes/settings'
 import { handleBlockDelete, handleBlockPost, handleMuteDelete, handleMutePost, handleReportPost, handleSafetyGet } from './routes/safety'
@@ -71,6 +74,9 @@ app.use('*', cors({
 }))
 
 app.get('/health', (c) => c.json({ ok: true, service: 'plink-api' }))
+
+app.post('/api/errors', (c) => handleErrorReport(c.req.raw))
+app.get('/api/admin/errors', (c) => handleAdminErrorsGet(c.req.raw))
 
 app.get('/api/admin/users', (c) => handleAdminUsersGet(c.req.raw))
 app.patch('/api/admin/users/:id', (c) => handleAdminUserPatch(c.req.raw, c.req.param('id')))
@@ -177,3 +183,15 @@ app.get('/api/cleanup/expired-locations', (c) => handleCleanupGet(c.req.raw))
 app.post('/api/cleanup/expired-locations', (c) => handleCleanupPost(c.req.raw))
 
 app.notFound((c) => c.json({ error: 'Not found' }, 404))
+
+app.onError((err, c) => {
+  const shown = userFacingMessage(err, 500)
+  void recordError({
+    source: 'server',
+    message: shown,
+    detail: err.stack || err.message,
+    path: c.req.path,
+    status: 500,
+  })
+  return c.json({ error: shown }, 500)
+})
