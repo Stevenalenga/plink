@@ -42,7 +42,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center px-4 py-8">
+    <div className="flex min-h-full w-full flex-1 items-center justify-center px-4 py-8">
       <div className="mx-auto w-full max-w-md">
         {/* Back to Home Button */}
         <div className="mb-4">

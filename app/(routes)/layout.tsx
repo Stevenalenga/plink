@@ -7,7 +7,7 @@ export default function RoutesLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex min-h-0 flex-1 flex-col">
       <Header />
       {children}
     </div>

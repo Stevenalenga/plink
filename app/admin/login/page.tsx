@@ -63,7 +63,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <div className="flex min-h-full flex-1 items-center justify-center px-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <BrandMark className="mx-auto mb-4 h-12 w-12" />

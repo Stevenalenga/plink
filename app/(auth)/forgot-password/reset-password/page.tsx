@@ -68,7 +68,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="container flex items-center justify-center min-h-[calc(100vh-4rem)] py-8">
+    <div className="container flex min-h-full flex-1 items-center justify-center py-8">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <BrandMark className="mx-auto mb-4 h-12 w-12" />

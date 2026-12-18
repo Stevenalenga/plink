@@ -7,8 +7,8 @@ export default function HomePage() {
   return (
     <>
       <Header />
-      <main className="flex min-h-screen overflow-hidden overscroll-contain">
-        <div className="relative h-screen w-full">
+      <main className="flex min-h-0 flex-1 overflow-hidden overscroll-contain">
+        <div className="relative h-full w-full">
           <div className="absolute top-4 left-4 right-20 z-10"></div>
           <Suspense fallback={<MapSkeleton />}>
             <MapContainer />

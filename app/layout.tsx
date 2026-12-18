@@ -6,6 +6,7 @@ import { Header } from "@/components/header"
 import { UserProvider } from "@/components/user-provider"
 import { ErrorReporter } from "@/components/error-reporter"
 import { Toaster } from "@/components/ui/toaster"
+import { SiteFooter } from "@/components/site-footer"
 import { NEXT_PUBLIC_GOOGLE_MAPS_API_KEY } from "@/app/env"
 
 const inter = Inter({ subsets: ["latin"] })
@@ -26,7 +27,10 @@ export default function RootLayout({
       <body className={inter.className} suppressHydrationWarning>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <UserProvider>
-            {children}
+            <div className="flex min-h-dvh flex-col">
+              <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+              <SiteFooter />
+            </div>
             <ErrorReporter />
             <Toaster />
           </UserProvider>
