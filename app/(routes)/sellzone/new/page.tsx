@@ -92,7 +92,7 @@ export default function NewProductPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="description">Description</Label>
-              <textarea id="description" className="min-h-28 w-full rounded-md border bg-background px-3 py-2 text-sm" value={description} onChange={(event) => setDescription(event.target.value)} required />
+              <textarea id="description" className="min-h-28 w-full rounded-md border bg-background px-3 py-2 text-base md:text-sm" value={description} onChange={(event) => setDescription(event.target.value)} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="price">Price (optional)</Label>
@@ -110,12 +110,12 @@ export default function NewProductPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="visibility">Who can view</Label>
-              <select id="visibility" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={visibility} onChange={(event) => setVisibility(event.target.value)}>
+              <select id="visibility" className="h-11 w-full rounded-md border bg-background px-3 text-base md:text-sm" value={visibility} onChange={(event) => setVisibility(event.target.value)}>
                 <option value="public">Public</option>
                 <option value="followers">Followers</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="contact-label">Contact label</Label>
                 <Input id="contact-label" value={contactLabel} onChange={(event) => setContactLabel(event.target.value)} required />

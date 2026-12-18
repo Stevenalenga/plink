@@ -74,11 +74,11 @@ export function MapPinFilter({
   }, [open])
 
   return (
-    <div className="pointer-events-auto w-[min(20rem,calc(100vw-2rem))]">
+    <div className="pointer-events-auto w-full max-w-80">
       <button
         type="button"
         onClick={() => open ? close() : setOpen(true)}
-        className="flex items-center gap-2 rounded-full border border-border bg-white/95 px-3 py-2 text-sm font-medium shadow-lg dark:bg-neutral-900/95"
+        className="flex min-h-11 items-center gap-2 rounded-full border border-border bg-white/95 px-3 py-2 text-sm font-medium shadow-lg dark:bg-neutral-900/95"
         aria-expanded={open}
       >
         <SlidersHorizontal className="h-4 w-4" />
@@ -123,7 +123,7 @@ export function MapPinFilter({
           <label className="block space-y-1 text-xs font-medium text-muted-foreground">
             Continent
             <select
-              className="h-9 w-full rounded-md border bg-background px-2 text-sm text-foreground"
+              className="h-11 w-full rounded-md border bg-background px-2 text-base text-foreground"
               value={value.continent}
               disabled={!value.sellzone}
               onChange={(event) => {
@@ -144,7 +144,7 @@ export function MapPinFilter({
             <input
               id="map-country-search"
               type="text"
-              className="h-9 w-full rounded-md border bg-background px-2 text-sm text-foreground disabled:opacity-50"
+              className="h-11 w-full rounded-md border bg-background px-2 text-base text-foreground disabled:opacity-50"
               placeholder="Search a country"
               value={countryText}
               disabled={!value.sellzone}

@@ -89,7 +89,7 @@ export function NotificationBell() {
         ) : null}
       </Button>
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-72 rounded-md border bg-background p-2 shadow-md">
+        <div className="absolute right-0 z-50 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-md border bg-background p-2 shadow-md">
           {items.length === 0 ? (
             <p className="px-2 py-3 text-sm text-muted-foreground">No notifications</p>
           ) : (

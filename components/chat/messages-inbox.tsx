@@ -145,7 +145,7 @@ export function MessagesInbox() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] min-h-0">
+    <div className="flex min-h-0 flex-1">
       <aside className={cn("flex w-full min-h-0 flex-col border-r md:w-80", selected && "hidden md:flex")}>
         <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
           <h1 className="text-lg font-semibold">Messages</h1>

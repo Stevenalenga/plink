@@ -30,12 +30,12 @@ export default function SellzonePage() {
 
   return (
     <div className="container space-y-6 py-8">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold">Sellzone</h1>
           <p className="text-muted-foreground">Products pinned on the map for up to 7 days.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
             <Link href="/sellzone/mine">My ads</Link>
           </Button>

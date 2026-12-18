@@ -11,10 +11,10 @@ export default function LandingPage() {
     <div className="min-h-screen bg-gradient-to-b from-background via-background to-muted">
       {/* Header */}
       <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 sticky top-0 z-50">
-        <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-          <div className="flex items-center gap-2">
-            <BrandMark className="h-10 w-10" />
-            <span className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+        <div className="container mx-auto flex items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <BrandMark className="h-8 w-8 shrink-0 sm:h-10 sm:w-10" />
+            <span className="truncate bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-xl font-bold text-transparent sm:text-2xl">
               MapSocial
             </span>
           </div>
@@ -35,7 +35,12 @@ export default function LandingPage() {
               GitHub
             </Link>
           </nav>
-          <div className="flex gap-3">
+          <div className="flex shrink-0 gap-2">
+            <Link href="/map">
+              <Button variant="ghost" size="sm">
+                Map
+              </Button>
+            </Link>
             <Link href="/login">
               <Button variant="ghost" size="sm">
                 Sign In
@@ -51,13 +56,13 @@ export default function LandingPage() {
       </header>
 
       {/* Hero Section */}
-      <section className="container mx-auto px-4 py-20 md:py-32">
+      <section className="container mx-auto px-4 py-12 sm:py-20 md:py-32">
         <div className="grid md:grid-cols-2 gap-12 items-center">
           <div className="space-y-6">
             <Badge variant="secondary" className="w-fit">
               Places, followers, and Sellzone ads on one map
             </Badge>
-            <h1 className="text-5xl md:text-6xl font-bold leading-tight">
+            <h1 className="text-4xl font-bold leading-tight sm:text-5xl md:text-6xl">
               Share places and{" "}
               <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
                 sell nearby
@@ -84,17 +89,17 @@ export default function LandingPage() {
                 </Button>
               </Link>
             </div>
-            <div className="flex gap-8 pt-4">
+            <div className="flex gap-4 pt-4 sm:gap-8">
               <div>
-                <div className="text-3xl font-bold text-primary">10K+</div>
+                <div className="text-2xl font-bold text-primary sm:text-3xl">10K+</div>
                 <div className="text-sm text-muted-foreground">Locations Shared</div>
               </div>
               <div>
-                <div className="text-3xl font-bold text-primary">500+</div>
+                <div className="text-2xl font-bold text-primary sm:text-3xl">500+</div>
                 <div className="text-sm text-muted-foreground">Active Users</div>
               </div>
               <div>
-                <div className="text-3xl font-bold text-primary">99.9%</div>
+                <div className="text-2xl font-bold text-primary sm:text-3xl">99.9%</div>
                 <div className="text-sm text-muted-foreground">Uptime</div>
               </div>
             </div>

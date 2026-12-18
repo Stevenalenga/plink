@@ -156,7 +156,7 @@ export function ExploreLocations() {
       </div>
 
       <Tabs defaultValue="sellzone">
-        <TabsList className="mb-6 h-auto p-1.5">
+        <TabsList className="mb-6 grid h-auto w-full grid-cols-2 p-1.5">
           <TabsTrigger value="sellzone" className="px-5 py-2.5">
             Sellzone ({visibleProducts.length})
           </TabsTrigger>
@@ -186,7 +186,7 @@ export function ExploreLocations() {
                     <p className={endingSoon ? "text-sm text-destructive" : "text-sm text-muted-foreground"}>
                       {endingSoon ? "Ending within 24 hours" : `Until ${new Date(product.expires_at).toLocaleString()}`}
                     </p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button size="sm" asChild>
                         <Link href={`/sellzone/${product.id}`}>View ad</Link>
                       </Button>

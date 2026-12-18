@@ -9,7 +9,7 @@ const linkClass = "underline underline-offset-4 hover:text-foreground"
 
 export function SiteFooter() {
   return (
-    <footer className="shrink-0 border-t bg-background px-4 py-2 text-center text-xs leading-5 text-muted-foreground">
+    <footer className="shrink-0 break-words border-t bg-background px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-center text-xs leading-5 text-muted-foreground">
       <p>
         MapSocial is a product built by{" "}
         <a className={linkClass} href={companyUrl} target="_blank" rel="noopener noreferrer">

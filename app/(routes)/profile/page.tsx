@@ -397,9 +397,9 @@ export default function ProfilePage() {
                   ) : (
                     <div className="grid gap-4">
                       {locations.map((location) => (
-                        <div key={location.id} className="flex items-center justify-between p-4 border rounded-lg hover:bg-accent">
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
+                        <div key={location.id} className="flex flex-col gap-3 rounded-lg border p-4 hover:bg-accent sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-1 flex flex-wrap items-center gap-2">
                               <h4 className="font-medium">{location.name}</h4>
                               {location.url && (
                                 <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
@@ -443,7 +443,7 @@ export default function ProfilePage() {
                               )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 ml-4">
+                          <div className="flex items-center gap-1 sm:ml-4">
                             <Button
                               variant="ghost"
                               size="sm"
@@ -486,7 +486,7 @@ export default function ProfilePage() {
             </TabsContent>
             <TabsContent value="sellzone" className="mt-4">
               <Card>
-                <CardHeader className="flex flex-row items-center justify-between gap-4">
+                <CardHeader className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <CardTitle>Sellzone ads</CardTitle>
                     <CardDescription>Your product ads, including ones that have expired</CardDescription>
@@ -503,8 +503,8 @@ export default function ProfilePage() {
                       {products.map((product) => {
                         const endingSoon = product.status === "active" && new Date(product.expires_at).getTime() - Date.now() < 24 * 60 * 60 * 1000
                         return (
-                          <div key={product.id} className="flex items-center justify-between gap-4 rounded-lg border p-4">
-                            <div>
+                          <div key={product.id} className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
                               <h4 className="font-medium">{product.title}</h4>
                               <p className="text-sm text-muted-foreground">
                                 {product.price != null ? `${product.currency} ${product.price} · ` : ""}
@@ -514,7 +514,7 @@ export default function ProfilePage() {
                                 {new Date(product.expires_at).toLocaleString()}
                               </p>
                             </div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1">
                               <Button variant="ghost" size="sm" onClick={() => router.push(`/sellzone/${product.id}`)}>
                                 Open
                               </Button>

@@ -90,7 +90,7 @@ export function BookmarkPanel({
 
   return (
     <TooltipProvider delayDuration={300}>
-    <div className="pointer-events-auto mt-2 w-[min(20rem,calc(100vw-2rem))]">
+    <div className="pointer-events-auto mt-2 w-full max-w-80">
       <IconTip
         label={openerLabel}
         onClick={() => setOpen((current) => !current)}

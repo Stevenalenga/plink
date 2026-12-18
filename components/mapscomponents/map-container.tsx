@@ -1083,8 +1083,8 @@ export function MapContainer() {
         </div>
       )}
       {/* Google Places Search Bar */}
-      <div className="absolute top-4 left-4 right-4 z-20">
-        <div className="relative max-w-md mx-auto">
+      <div className="absolute left-3 right-[5.25rem] top-3 z-20 sm:right-4">
+        <div className="relative max-w-md sm:mx-auto">
           <div className="relative">
             <Input
               type="text"
@@ -1117,7 +1117,7 @@ export function MapContainer() {
                 <button
                   key={suggestion.place_id}
                   onClick={() => handlePlaceSelect(suggestion)}
-                  className="w-full text-left px-4 py-2 hover:bg-accent text-sm border-b border-border last:border-b-0"
+                  className="w-full border-b border-border px-4 py-3 text-left text-sm last:border-b-0 hover:bg-accent"
                 >
                   <div className="font-medium">{suggestion.structured_formatting.main_text}</div>
                   <div className="text-xs text-muted-foreground">
@@ -1131,10 +1131,10 @@ export function MapContainer() {
       </div>
 
       {/* Directions Controls */}
-      <div className="absolute top-4 left-4 z-30 mt-16">
-        <div className="bg-white/95 dark:bg-neutral-900/95 rounded-lg shadow p-3 flex items-center gap-2">
+      <div className="absolute left-3 top-[4.5rem] z-30 max-w-[calc(100%-5.25rem)] sm:max-w-md">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-white/95 p-2 shadow dark:bg-neutral-900/95">
           <select
-            className="border rounded px-2 py-1 text-sm bg-white dark:bg-neutral-800"
+            className="h-11 min-w-0 flex-1 rounded border bg-white px-2 text-base dark:bg-neutral-800 sm:h-9 sm:flex-none sm:text-sm"
             value={travelMode}
             onChange={(e) => setTravelMode(e.target.value as any)}
           >
@@ -1144,19 +1144,19 @@ export function MapContainer() {
             <option value="TRANSIT">Transit</option>
           </select>
           <button
-            className="px-3 py-1 rounded bg-blue-600 text-white text-sm disabled:opacity-50"
+            className="h-11 rounded bg-blue-600 px-3 text-sm text-white disabled:opacity-50"
             onClick={startNavigation}
             disabled={!origin || !destination}
           >
             Navigate
           </button>
-          <button className="px-3 py-1 rounded bg-gray-200 dark:bg-neutral-700 text-sm" onClick={stopNavigation}>
+          <button className="h-11 rounded bg-gray-200 px-3 text-sm dark:bg-neutral-700" onClick={stopNavigation}>
             Stop
           </button>
         </div>
       </div>
 
-      <div className="absolute left-4 top-36 z-30">
+      <div className="absolute left-3 top-[9rem] z-30 w-[min(20rem,calc(100%-5.25rem))]">
         <MapPinFilter
           value={pinFilters}
           onChange={setPinFilters}
@@ -1181,7 +1181,7 @@ export function MapContainer() {
 
       {/* Route Info */}
       {routeInfo && (
-        <div className="absolute top-4 right-4 z-30">
+        <div className="absolute bottom-3 left-1/2 z-30 w-[min(16rem,calc(100%-6rem))] -translate-x-1/2">
           <div className="bg-white/95 dark:bg-neutral-900/95 rounded-lg shadow p-3 text-sm">
             <div className="font-medium">Route</div>
             <div className="text-gray-700 dark:text-neutral-300">Distance: {routeInfo.distanceText}</div>
@@ -1192,12 +1192,7 @@ export function MapContainer() {
 
       {/* Location Control Button + Add Location button (top-right cluster) */}
       <div
-        className="
-          absolute top-4 right-4 z-[2147483644]
-          supports-[padding:max(0px)]:pr-[max(1rem,env(safe-area-inset-right))]
-          supports-[padding:max(0px)]:pt-[max(1rem,env(safe-area-inset-top))]
-          flex flex-col items-end gap-3
-        "
+        className="absolute right-3 top-3 z-30 flex flex-col items-end gap-3 pr-[env(safe-area-inset-right)]"
       >
         <div className="pointer-events-auto">
           <LocationControl onToggle={setIsLocationEnabled} />
@@ -1909,7 +1904,7 @@ export function MapContainer() {
       
       {/* Bids Panel for Location Owners */}
       {showBidsPanel && selectedLocationForBidsPanel && (
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 w-96 max-h-[80vh] overflow-y-auto">
+        <div className="absolute left-1/2 top-1/2 z-40 max-h-[80dvh] w-[min(24rem,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto">
           <div className="bg-background rounded-lg shadow-xl border border-border">
             <div className="p-4 border-b flex justify-between items-center">
               <h3 className="font-semibold text-lg">Bids Received</h3>

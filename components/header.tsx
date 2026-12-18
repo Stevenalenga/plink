@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { ModeToggle } from "@/components/mode-toggle"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { LogIn, MessageCircle } from "lucide-react"
+import { LogIn, Menu, MessageCircle, X } from "lucide-react"
 import { BrandMark } from "@/components/brand-mark"
 import { useUser } from "@/hooks/use-user"
 import { isSuperAdminEmail } from "@/lib/admin"
@@ -18,6 +18,19 @@ export function Header() {
   const pathname = usePathname()
   const { user, isAuthenticated, isLoading } = useUser()
   const [unreadMessages, setUnreadMessages] = useState(0)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const links = [
+    { href: "/map", label: "Map", active: pathname === "/map" },
+    { href: "/explore", label: "Explore", active: pathname === "/explore" },
+    { href: "/sellzone", label: "Sellzone", active: pathname.startsWith("/sellzone") },
+    ...(isSuperAdminEmail(user?.email)
+      ? [{ href: "/admin", label: "Admin", active: pathname.startsWith("/admin") }]
+      : []),
+  ]
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [pathname])
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -42,51 +55,39 @@ export function Header() {
   }, [isAuthenticated])
 
   return (
-    <header className="border-b">
-      <div className="container flex h-16 items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Link href="/map" className="flex items-center gap-2">
-            <BrandMark className="h-8 w-8" />
-            <span className="text-xl font-bold">MapSocial</span>
+    <header className="relative z-50 border-b bg-background pt-[env(safe-area-inset-top)]">
+      <div className="container flex h-16 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Link href="/map" className="flex min-w-0 items-center gap-2">
+            <BrandMark className="h-8 w-8 shrink-0" />
+            <span className="truncate text-lg font-bold sm:text-xl">MapSocial</span>
           </Link>
         </div>
         <nav className="hidden md:flex items-center gap-6">
-          <Link
-            href="/map"
-            className={`text-sm font-medium transition-colors ${
-              pathname === "/map" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Map
-          </Link>
-          <Link
-            href="/explore"
-            className={`text-sm font-medium transition-colors ${
-              pathname === "/explore" ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Explore
-          </Link>
-          <Link
-            href="/sellzone"
-            className={`text-sm font-medium transition-colors ${
-              pathname.startsWith("/sellzone") ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Sellzone
-          </Link>
-          {isSuperAdminEmail(user?.email) ? (
+          {links.map((link) => (
             <Link
-              href="/admin"
+              key={link.href}
+              href={link.href}
               className={`text-sm font-medium transition-colors ${
-                pathname.startsWith("/admin") ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                link.active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Admin
+              {link.label}
             </Link>
-          ) : null}
+          ))}
         </nav>
-        <div className="flex items-center gap-4">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </Button>
           {isAuthenticated ? (
             <Button asChild variant="ghost" size="icon" className="relative" aria-label="Messages">
               <Link href="/messages">
@@ -116,17 +117,47 @@ export function Header() {
                   </Avatar>
                 </Link>
               ) : (
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/login">
-                    <LogIn className="h-4 w-4 mr-2" />
-                    Login
-                  </Link>
-                </Button>
+                <>
+                  <Button asChild variant="outline" size="icon" className="sm:hidden" aria-label="Login">
+                    <Link href="/login">
+                      <LogIn className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm" className="hidden sm:inline-flex">
+                    <Link href="/login">
+                      <LogIn className="mr-2 h-4 w-4" />
+                      Login
+                    </Link>
+                  </Button>
+                </>
               )}
             </>
           )}
         </div>
       </div>
+      {menuOpen ? (
+        <>
+          <button
+            type="button"
+            className="fixed inset-0 z-[70] md:hidden"
+            aria-label="Close menu"
+            onClick={() => setMenuOpen(false)}
+          />
+          <nav className="absolute inset-x-0 top-full z-[80] border-b bg-background p-2 shadow-lg md:hidden">
+            {links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`block rounded-md px-3 py-3 text-base font-medium ${
+                  link.active ? "bg-accent text-foreground" : "text-muted-foreground"
+                }`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        </>
+      ) : null}
     </header>
   )
 }

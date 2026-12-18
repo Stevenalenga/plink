@@ -222,8 +222,8 @@ export default function ProductPage() {
 
   return (
     <div className="container max-w-3xl space-y-6 py-8">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">{product.title}</h1>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <h1 className="text-2xl font-bold sm:text-3xl">{product.title}</h1>
         <div className="flex flex-wrap justify-end gap-2">
           <ShareButton title={product.title} text={product.description} url={`/sellzone/${product.id}`} />
           {user && !isOwner ? (
@@ -347,7 +347,7 @@ export default function ProductPage() {
                 ? `Meet at the pin (${product.lat.toFixed(5)}, ${product.lng.toFixed(5)}).`
                 : thread.arrangement.note || "A different meeting place was proposed."}
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => saveMeetup("pinned")}>Use the pin</Button>
               <Button size="sm" variant="outline" onClick={() => saveMeetup("other")}>Use another place</Button>
             </div>
@@ -357,7 +357,7 @@ export default function ProductPage() {
                 <p key={item.id} className="text-sm">{item.body}</p>
               ))}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <Input value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Message" />
               <Button onClick={sendMessage}>Send</Button>
             </div>
