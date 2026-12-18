@@ -588,6 +588,9 @@ export function MapContainer() {
         })
 
         setMap(googleMap)
+        requestAnimationFrame(() => {
+          window.google?.maps?.event?.trigger(googleMap, "resize")
+        })
 
         // Initialize services
         placesService.current = new window.google.maps.places.PlacesService(googleMap)
