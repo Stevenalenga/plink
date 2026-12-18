@@ -15,6 +15,7 @@ import {
   handleAdminProductsGet,
 } from './routes/admin-manage'
 import { handleNotificationPatch, handleNotificationsGet } from './routes/notifications'
+import { handlePushTokenDelete, handlePushTokenPost } from './routes/push-tokens'
 import { handlePaystackWebhook } from './routes/paystack'
 import {
   handleArrangementGet,
@@ -116,6 +117,8 @@ app.post('/api/arrangements/:id/messages', (c) => handleArrangementMessagePost(c
 
 app.get('/api/notifications', (c) => handleNotificationsGet(c.req.raw))
 app.patch('/api/notifications/:id', (c) => handleNotificationPatch(c.req.raw, c.req.param('id')))
+app.post('/api/push-tokens', (c) => handlePushTokenPost(c.req.raw))
+app.delete('/api/push-tokens', (c) => handlePushTokenDelete(c.req.raw))
 app.post('/api/paystack/webhook', async (c) => {
   const raw = await c.req.text()
   return handlePaystackWebhook(raw, c.req.header('x-paystack-signature') || null)

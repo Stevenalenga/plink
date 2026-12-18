@@ -1,6 +1,7 @@
 import { isSuperAdminEmail } from '../../../lib/admin'
 import { getAuth } from '../lib/auth'
 import { sendEmail } from '../lib/email'
+import { sendPush } from '../lib/push'
 import { errorMessage, json } from '../lib/http'
 import { createServiceRoleClient } from '../lib/supabase'
 import type { SupabaseClient, User } from '@supabase/supabase-js'
@@ -178,13 +179,26 @@ export async function handleAdminNoticesPost(request: Request): Promise<Response
 
     const kind = `admin_notice:${crypto.randomUUID()}:${message}`
     const rows = recipients.map((person) => ({ user_id: person.id, kind, product_id: null }))
+    const noticeIds = new Map<string, string>()
     for (let index = 0; index < rows.length; index += 100) {
-      const { error } = await gate.admin.from('notifications').insert(rows.slice(index, index + 100))
+      const { data, error } = await gate.admin
+        .from('notifications')
+        .insert(rows.slice(index, index + 100))
+        .select('id, user_id')
       if (error) return json({ error: error.message }, 400)
+      for (const row of data || []) noticeIds.set(String(row.user_id), String(row.id))
     }
 
     let emailed = 0
     for (const person of recipients) {
+      const notificationId = noticeIds.get(person.id)
+      if (notificationId) {
+        await sendPush(person.id, {
+          title: 'MapSocial',
+          body: message,
+          data: { notificationId, kind },
+        })
+      }
       if (!person.email) continue
       const sent = await sendEmail(person.email, 'A message from MapSocial', message)
       if (sent) emailed += 1

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { sendEmail } from './email'
+import { sendPush } from './push'
 
 type ProductNotice = {
   id: string
@@ -25,13 +26,28 @@ async function recordNotice(
   subject: string,
   text: string
 ) {
-  const { error } = await supabase.from('notifications').insert({
-    user_id: userId,
-    product_id: productId,
-    kind,
-  })
+  const { data, error } = await supabase
+    .from('notifications')
+    .insert({
+      user_id: userId,
+      product_id: productId,
+      kind,
+    })
+    .select('id')
+    .maybeSingle()
   if (error && error.code !== '23505') {
     console.error('Could not save notification:', error.message)
+  }
+  if (data?.id) {
+    await sendPush(userId, {
+      title: subject,
+      body: text,
+      data: {
+        notificationId: String(data.id),
+        kind,
+        productId,
+      },
+    })
   }
   await sendEmail(email, subject, text)
 }
