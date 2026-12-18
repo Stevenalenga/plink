@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { getAuth } from '../lib/auth'
 import { errorMessage, json } from '../lib/http'
-import { supabaseUrl } from '../lib/supabase'
+import { createServiceRoleClient, supabaseUrl } from '../lib/supabase'
 import { eitherBlocked, loadSafety } from '../lib/safety'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -34,7 +34,7 @@ function sameId(a: string, b: string) {
   return a.toLowerCase() === b.toLowerCase()
 }
 
-function otherId(row: ConversationRow, userId: string) {
+function otherId(row: Pick<ConversationRow, 'user_low' | 'user_high'>, userId: string) {
   return sameId(row.user_low, userId) ? row.user_high : row.user_low
 }
 
@@ -176,6 +176,68 @@ async function sharesReceipts(supabase: SupabaseClient, userId: string) {
   return data?.share_message_receipts !== false
 }
 
+// A private read must not turn into a receipt when sharing is enabled later.
+function privateReadThrough(user: { app_metadata: Record<string, unknown> }): string {
+  const cutoff = user.app_metadata?.messages_read_through
+  return typeof cutoff === 'string' ? cutoff : '1970-01-01T00:00:00.000Z'
+}
+
+export async function handleConversationsMarkRead(request: Request): Promise<Response> {
+  try {
+    const auth = await getAuth(request)
+    if (auth instanceof Response) return auth
+    const { user, supabase } = auth
+    const now = new Date().toISOString()
+    if (!(await sharesReceipts(supabase, user.id))) {
+      // Conversation participants can both see direct_messages.read_at.
+      // Keep only the caller's private cutoff when receipts are disabled.
+      const admin = createServiceRoleClient()
+      if (!admin) return json({ error: 'Private read status is unavailable.' }, 503)
+      const { error } = await admin.auth.admin.updateUserById(user.id, {
+        app_metadata: { messages_read_through: now },
+      })
+      if (error) throw error
+      return json({ success: true })
+    }
+
+    const safety = await loadSafety(supabase, user.id)
+    // The service client can bypass RLS. Scope every batch to the caller's
+    // conversations, including those beyond the 50 most recent previews.
+    const batchSize = 100
+    let after: string | undefined
+    while (true) {
+      const query = supabase.from('conversations')
+        .select('id, user_low, user_high')
+        .or(`user_low.eq.${user.id},user_high.eq.${user.id}`)
+        .order('id')
+        .limit(batchSize)
+      if (after) query.gt('id', after)
+      const { data, error } = await query
+      if (error) throw error
+      if (!data?.length) break
+      const ids = data.filter((row) => {
+        const other = otherId(row, user.id).toLowerCase()
+        return !safety.blocked.has(other) && !safety.blockedBy.has(other) && !safety.muted.has(other)
+      }).map((row) => row.id)
+      if (ids.length) {
+        const { error: updateError } = await supabase.from('direct_messages')
+          .update({ read_at: now })
+          .in('conversation_id', ids)
+          .neq('sender_id', user.id)
+          .is('read_at', null)
+          .gt('created_at', privateReadThrough(user))
+          .lte('created_at', now)
+        if (updateError) throw updateError
+      }
+      if (data.length < batchSize) break
+      after = data[data.length - 1].id
+    }
+    return json({ success: true })
+  } catch (error) {
+    return json({ error: errorMessage(error) }, 500)
+  }
+}
+
 export async function handleConversationsGet(request: Request): Promise<Response> {
   try {
     const auth = await getAuth(request)
@@ -198,6 +260,7 @@ export async function handleConversationsGet(request: Request): Promise<Response
     if (rows.length === 0) return json({ conversations: [], unread: 0 })
 
     const ids = rows.map((row) => row.id)
+    const readThrough = privateReadThrough(user)
     const audibleIds = ids.filter((id) => {
       const row = rows.find((item) => item.id === id)
       return row ? !safety.muted.has(otherId(row, user.id).toLowerCase()) : false
@@ -208,6 +271,7 @@ export async function handleConversationsGet(request: Request): Promise<Response
         .update({ delivered_at: new Date().toISOString() })
         .in('conversation_id', audibleIds)
         .neq('sender_id', user.id)
+        .gt('created_at', readThrough)
         .is('delivered_at', null)
     }
     const people = await loadPeople(supabase, rows.map((row) => otherId(row, user.id)))
@@ -221,6 +285,7 @@ export async function handleConversationsGet(request: Request): Promise<Response
 
     const lastByConversation = new Map<string, { body: string; sender_id: string; created_at: string; kind: string }>()
     const unreadByConversation = new Map<string, number>()
+    const readThroughMs = Date.parse(readThrough)
     for (const message of (recent || []) as MessagePreview[]) {
       if (!lastByConversation.has(message.conversation_id)) {
         lastByConversation.set(message.conversation_id, {
@@ -230,7 +295,7 @@ export async function handleConversationsGet(request: Request): Promise<Response
           kind: message.kind || 'text',
         })
       }
-      if (!message.read_at && message.sender_id !== user.id) {
+      if (!message.read_at && message.sender_id !== user.id && Date.parse(message.created_at) > readThroughMs) {
         unreadByConversation.set(message.conversation_id, (unreadByConversation.get(message.conversation_id) || 0) + 1)
       }
     }
@@ -364,6 +429,7 @@ export async function handleConversationMessagesGet(request: Request, conversati
         .update({ delivered_at: now, read_at: now })
         .eq('conversation_id', conversationId)
         .neq('sender_id', user.id)
+        .gt('created_at', privateReadThrough(user))
         .is('read_at', null)
     }
 

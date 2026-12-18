@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { Bell } from "lucide-react"
+import { Bell, CheckCheck, Trash2, X } from "lucide-react"
 import { api } from "@/lib/api"
 import { useUser } from "@/hooks/use-user"
 import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
 type Notice = {
   id: string
@@ -52,62 +53,109 @@ export function NotificationBell() {
   const { isAuthenticated } = useUser()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<Notice[]>([])
-  const [unread, setUnread] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const latest = useRef(0)
+  const unread = items.filter((item) => !item.read_at).length
 
   const load = async () => {
-    if (!isAuthenticated) return
+    const request = ++latest.current
     try {
       const data = await api("/api/notifications")
+      if (request !== latest.current) return
       setItems(data.notifications || [])
-      setUnread(data.unread || 0)
+      setError("")
     } catch {
-      setItems([])
-      setUnread(0)
+      if (request === latest.current) setError("Could not load notifications.")
+    } finally {
+      if (request === latest.current) setLoading(false)
     }
   }
 
   useEffect(() => {
-    load()
+    if (isAuthenticated) load()
+    return () => { latest.current++ }
   }, [isAuthenticated])
 
   if (!isAuthenticated) return null
 
-  const markRead = async (id: string) => {
-    await api(`/api/notifications/${id}`, { method: "PATCH" })
-    setItems((current) => current.map((item) => item.id === id ? { ...item, read_at: new Date().toISOString() } : item))
-    setUnread((count) => Math.max(0, count - 1))
+  const update = async (method: "PATCH" | "DELETE", id?: string) => {
+    if (busy) return
+    latest.current++
+    setBusy(true)
+    setError("")
+    try {
+      await api(id ? `/api/notifications/${id}` : "/api/notifications", { method })
+      if (method === "DELETE") {
+        setItems((current) => id ? current.filter((item) => item.id !== id) : [])
+      } else {
+        const now = new Date().toISOString()
+        setItems((current) => current.map((item) =>
+          !item.read_at && (!id || item.id === id) ? { ...item, read_at: now } : item
+        ))
+      }
+      // Refill the list after dismissing an item from the latest 30.
+      if (method === "DELETE" && id) await load()
+    } catch {
+      setError("Could not update notifications. Try again.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
-    <div className="relative">
-      <Button variant="ghost" size="icon" aria-label="Notifications" onClick={() => { setOpen((value) => !value); load() }}>
-        <Bell className="h-5 w-5" />
-        {unread > 0 ? (
-          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] text-destructive-foreground">
-            {unread}
-          </span>
-        ) : null}
-      </Button>
-      {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-md border bg-background p-2 shadow-md">
-          {items.length === 0 ? (
+    <Popover open={open} onOpenChange={(next) => {
+      setOpen(next)
+      if (next && !busy) load()
+    }}>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
+          <Bell className="h-5 w-5" />
+          {unread > 0 ? (
+            <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] text-destructive-foreground">
+              {unread}
+            </span>
+          ) : null}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" collisionPadding={12} aria-label="Notifications" className="w-[min(22rem,calc(100vw-1.5rem))] p-2">
+        <h2 className="px-2 py-1 text-sm font-semibold">Notifications</h2>
+        {items.length > 0 && (
+          <div className="flex flex-wrap justify-between border-b pb-1">
+            <Button variant="ghost" size="sm" disabled={busy || !unread} onClick={() => update("PATCH")}>
+              <CheckCheck /> Mark all as read
+            </Button>
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => update("DELETE")}>
+              <Trash2 /> Clear all
+            </Button>
+          </div>
+        )}
+        {error && <p role="alert" className="p-2 text-sm text-destructive">{error}</p>}
+        <div className="max-h-[50dvh] overflow-y-auto" aria-busy={loading || busy}>
+          {loading && <p className="p-2 text-sm text-muted-foreground">Loading…</p>}
+          {!loading && !error && items.length === 0 && (
             <p className="px-2 py-3 text-sm text-muted-foreground">No notifications</p>
-          ) : (
-            items.map((item) => (
+          )}
+          {items.map((item) => (
+            <div key={item.id} className="flex items-center">
               <Link
-                key={item.id}
                 href={noticeHref(item)}
-                className="block rounded px-2 py-2 text-sm hover:bg-muted"
-                onClick={() => { if (!item.read_at) markRead(item.id); setOpen(false) }}
+                className="min-w-0 flex-1 break-words rounded p-2 text-sm hover:bg-muted"
+                onClick={() => { if (!item.read_at) update("PATCH", item.id); setOpen(false) }}
               >
                 <span className={`block whitespace-normal ${item.read_at ? "text-muted-foreground" : "font-medium"}`}>
                   {noticeText(item)}
                 </span>
               </Link>
-            ))
-          )}
+              <Button variant="ghost" size="icon" className="shrink-0 text-muted-foreground"
+                aria-label={`Clear notification: ${noticeText(item)}`} disabled={busy} onClick={() => update("DELETE", item.id)}>
+                <X />
+              </Button>
+            </div>
+          ))}
         </div>
-      ) : null}
-    </div>
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -2,61 +2,31 @@
 
 import { useEffect, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Loader2, MessageCircle, Search } from "lucide-react"
+import { CheckCheck, Loader2, MessageCircle, Search } from "lucide-react"
 import { api } from "@/lib/api"
 import { supabase } from "@/lib/supabase"
 import { useUser } from "@/hooks/use-user"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ChatPerson, ChatWindow, messagePreview, personLabel } from "@/components/chat/chat-window"
+import { useConversations } from "@/components/chat/conversations-provider"
 import { cn } from "@/lib/utils"
-
-type ConversationSummary = {
-  id: string
-  updated_at: string
-  status?: "pending" | "accepted" | "declined"
-  requested_by?: string | null
-  unread: number
-  last_message: { body: string; sender_id: string; created_at: string; kind?: string | null } | null
-  person: ChatPerson
-}
 
 export function MessagesInbox() {
   const { user, isAuthenticated, isLoading } = useUser()
   const router = useRouter()
   const searchParams = useSearchParams()
   const withId = searchParams.get("with")
-  const [conversations, setConversations] = useState<ConversationSummary[]>([])
+  const { conversations, setConversations, unreadMessages, load, isListLoading, listError, setListError, markAllRead, markingRead } = useConversations()
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [listError, setListError] = useState("")
-  const [isListLoading, setIsListLoading] = useState(true)
   const [composing, setComposing] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
   const [searchResults, setSearchResults] = useState<ChatPerson[]>([])
   const [isSearching, setIsSearching] = useState(false)
 
-  const load = async () => {
-    try {
-      const data = await api("/api/conversations")
-      setConversations(data.conversations || [])
-      setListError("")
-    } catch (err) {
-      setListError(err instanceof Error ? err.message : "Conversations could not be loaded.")
-    } finally {
-      setIsListLoading(false)
-    }
-  }
-
   useEffect(() => {
-    if (isLoading) return
-    if (!isAuthenticated) {
-      router.replace("/login")
-      return
-    }
-    load()
-    const interval = window.setInterval(load, 15000)
-    return () => window.clearInterval(interval)
-  }, [isAuthenticated, isLoading])
+    if (!isLoading && !isAuthenticated) router.replace("/login")
+  }, [isAuthenticated, isLoading, router])
 
   useEffect(() => {
     if (!withId || !user || withId === user.id) return
@@ -87,7 +57,7 @@ export function MessagesInbox() {
     return () => {
       cancelled = true
     }
-  }, [withId, user?.id])
+  }, [withId, user?.id, load, router, setConversations, setListError])
 
   const selected = conversations.find((item) => item.id === selectedId) || null
 
@@ -147,10 +117,17 @@ export function MessagesInbox() {
   return (
     <div className="flex min-h-0 flex-1">
       <aside className={cn("flex w-full min-h-0 flex-col border-r md:w-80", selected && "hidden md:flex")}>
-        <div className="flex items-center justify-between gap-2 border-b px-4 py-3">
-          <h1 className="text-lg font-semibold">Messages</h1>
-          <Button type="button" size="sm" variant="outline" onClick={() => setComposing((value) => !value)}>
-            New message
+        <div className="border-b px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-lg font-semibold">Messages</h1>
+            <Button type="button" size="sm" variant="outline" onClick={() => setComposing((value) => !value)}>
+              New message
+            </Button>
+          </div>
+          <Button type="button" size="sm" variant="link" className="px-0" onClick={markAllRead}
+            disabled={markingRead || !unreadMessages}>
+            {markingRead ? <Loader2 className="animate-spin" /> : <CheckCheck />}
+            {markingRead ? "Marking as read…" : "Mark all as read"}
           </Button>
         </div>
         {composing ? (

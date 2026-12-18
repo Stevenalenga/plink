@@ -11,13 +11,13 @@ import { useUser } from "@/hooks/use-user"
 import { isSuperAdminEmail } from "@/lib/admin"
 import { personName } from "@/lib/person-name"
 import { NotificationBell } from "@/components/notification-bell"
-import { api } from "@/lib/api"
+import { useConversations } from "@/components/chat/conversations-provider"
 import { useEffect, useState } from "react"
 
 export function Header() {
   const pathname = usePathname()
   const { user, isAuthenticated, isLoading } = useUser()
-  const [unreadMessages, setUnreadMessages] = useState(0)
+  const { unreadMessages } = useConversations()
   const [menuOpen, setMenuOpen] = useState(false)
   const links = [
     { href: "/map", label: "Map", active: pathname === "/map" },
@@ -31,28 +31,6 @@ export function Header() {
   useEffect(() => {
     setMenuOpen(false)
   }, [pathname])
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setUnreadMessages(0)
-      return
-    }
-    let cancelled = false
-    const load = async () => {
-      try {
-        const data = await api("/api/conversations")
-        if (!cancelled) setUnreadMessages(data.unread || 0)
-      } catch {
-        if (!cancelled) setUnreadMessages(0)
-      }
-    }
-    load()
-    const interval = window.setInterval(load, 30000)
-    return () => {
-      cancelled = true
-      window.clearInterval(interval)
-    }
-  }, [isAuthenticated])
 
   return (
     <header className="relative z-50 border-b bg-background pt-[env(safe-area-inset-top)]">
@@ -100,7 +78,7 @@ export function Header() {
               </Link>
             </Button>
           ) : null}
-          <NotificationBell />
+          <NotificationBell key={user?.id} />
           <ModeToggle />
           {!isLoading && (
             <>

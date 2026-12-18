@@ -14,7 +14,7 @@ import {
   handleAdminProductDelete,
   handleAdminProductsGet,
 } from './routes/admin-manage'
-import { handleNotificationPatch, handleNotificationsGet } from './routes/notifications'
+import { handleNotificationDelete, handleNotificationPatch, handleNotificationsGet } from './routes/notifications'
 import { handlePushTokenDelete, handlePushTokenPost } from './routes/push-tokens'
 import { handlePaystackWebhook } from './routes/paystack'
 import {
@@ -44,6 +44,7 @@ import {
   handleConversationMessagesPost,
   handleConversationPatch,
   handleConversationsGet,
+  handleConversationsMarkRead,
   handleConversationsPost,
 } from './routes/conversations'
 import { handleCleanupGet, handleCleanupPost } from './routes/cleanup'
@@ -116,7 +117,10 @@ app.patch('/api/arrangements/:id', (c) => handleArrangementPatch(c.req.raw, c.re
 app.post('/api/arrangements/:id/messages', (c) => handleArrangementMessagePost(c.req.raw, c.req.param('id')))
 
 app.get('/api/notifications', (c) => handleNotificationsGet(c.req.raw))
+app.patch('/api/notifications', (c) => handleNotificationPatch(c.req.raw))
+app.delete('/api/notifications', (c) => handleNotificationDelete(c.req.raw))
 app.patch('/api/notifications/:id', (c) => handleNotificationPatch(c.req.raw, c.req.param('id')))
+app.delete('/api/notifications/:id', (c) => handleNotificationDelete(c.req.raw, c.req.param('id')))
 app.post('/api/push-tokens', (c) => handlePushTokenPost(c.req.raw))
 app.delete('/api/push-tokens', (c) => handlePushTokenDelete(c.req.raw))
 app.post('/api/paystack/webhook', async (c) => {
@@ -172,6 +176,7 @@ app.post('/api/boost', (c) => handleBoostPost(c.req.raw))
 
 app.get('/api/conversations', (c) => handleConversationsGet(c.req.raw))
 app.post('/api/conversations', (c) => handleConversationsPost(c.req.raw))
+app.patch('/api/conversations', (c) => handleConversationsMarkRead(c.req.raw))
 app.patch('/api/conversations/:id', (c) => handleConversationPatch(c.req.raw, c.req.param('id')))
 app.get('/api/conversations/:id/messages', (c) => handleConversationMessagesGet(c.req.raw, c.req.param('id')))
 app.post('/api/conversations/:id/messages', (c) => handleConversationMessagesPost(c.req.raw, c.req.param('id')))

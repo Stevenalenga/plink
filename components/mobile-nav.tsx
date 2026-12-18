@@ -2,38 +2,15 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useState } from "react"
 import { Compass, LogIn, Map, MessageCircle, Store, UserRound } from "lucide-react"
 import { useUser } from "@/hooks/use-user"
-import { api } from "@/lib/api"
+import { useConversations } from "@/components/chat/conversations-provider"
 import { cn } from "@/lib/utils"
 
 export function MobileNav() {
   const pathname = usePathname()
   const { isAuthenticated } = useUser()
-  const [unreadMessages, setUnreadMessages] = useState(0)
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setUnreadMessages(0)
-      return
-    }
-    let cancelled = false
-    const load = async () => {
-      try {
-        const data = await api("/api/conversations")
-        if (!cancelled) setUnreadMessages(data.unread || 0)
-      } catch {
-        if (!cancelled) setUnreadMessages(0)
-      }
-    }
-    load()
-    const interval = window.setInterval(load, 30000)
-    return () => {
-      cancelled = true
-      window.clearInterval(interval)
-    }
-  }, [isAuthenticated])
+  const { unreadMessages } = useConversations()
 
   const items = [
     { href: "/map", label: "Map", icon: Map, active: pathname === "/" || pathname === "/map" },
@@ -61,6 +38,7 @@ export function MobileNav() {
       <ul className={cn("grid", items.length === 5 ? "grid-cols-5" : "grid-cols-4")}>
         {items.map((item) => {
           const Icon = item.icon
+          const badge = item.badge ?? 0
           return (
             <li key={item.href}>
               <Link
@@ -73,9 +51,9 @@ export function MobileNav() {
               >
                 <Icon className="h-5 w-5" />
                 <span className="max-w-full truncate">{item.label}</span>
-                {item.badge > 0 ? (
+                {badge > 0 ? (
                   <span className="absolute right-[calc(50%-1.35rem)] top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] leading-none text-destructive-foreground">
-                    {item.badge > 9 ? "9+" : item.badge}
+                    {badge > 9 ? "9+" : badge}
                   </span>
                 ) : null}
               </Link>

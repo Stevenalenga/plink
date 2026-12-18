@@ -1,6 +1,7 @@
 "use client"
 
 import { usePathname } from "next/navigation"
+import { ConversationsProvider } from "@/components/chat/conversations-provider"
 import { MobileNav } from "@/components/mobile-nav"
 import { cn } from "@/lib/utils"
 
@@ -15,7 +16,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const appNav = showsMobileNav(pathname)
 
   return (
-    <>
+    <ConversationsProvider active={appNav} inInbox={pathname === "/messages"}>
       <div
         className={cn(
           "grid h-dvh grid-rows-[minmax(0,1fr)_auto]",
@@ -25,6 +26,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         {children}
       </div>
       {appNav ? <MobileNav /> : null}
-    </>
+    </ConversationsProvider>
   )
 }
