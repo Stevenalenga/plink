@@ -98,31 +98,55 @@ export async function handleAdminProductDelete(request: Request, productId: stri
   }
 }
 
-function noticeMessage(kind: string) {
-  if (!kind.startsWith('admin_notice:')) return kind
+function noticeParts(kind: string) {
+  if (!kind.startsWith('admin_notice:')) return { id: kind, message: kind }
   const rest = kind.slice('admin_notice:'.length)
   const split = rest.indexOf(':')
-  return split < 0 ? rest : rest.slice(split + 1)
+  if (split < 0) return { id: rest, message: rest }
+  return { id: rest.slice(0, split), message: rest.slice(split + 1) }
 }
 
 export async function handleAdminNoticesGet(request: Request): Promise<Response> {
   try {
     const gate = await requireSuperAdmin(request)
     if (gate instanceof Response) return gate
-    const { data, error } = await gate.admin
-      .from('notifications')
-      .select('id, user_id, kind, created_at, users!notifications_user_id_fkey (name, email)')
-      .like('kind', 'admin_notice:%')
-      .order('created_at', { ascending: false })
-      .limit(40)
-    if (error) throw error
-    const notices = (data || []).map((row) => ({
-      id: row.id,
-      created_at: row.created_at,
-      message: noticeMessage(row.kind),
-      users: row.users,
-    }))
-    return json({ notices })
+
+    const groups = new Map<string, { id: string; created_at: string; message: string; recipientCount: number }>()
+    const pageSize = 1000
+    let from = 0
+    while (from < 20000) {
+      const { data, error } = await gate.admin
+        .from('notifications')
+        .select('kind, created_at')
+        .like('kind', 'admin_notice:%')
+        .order('created_at', { ascending: false })
+        .range(from, from + pageSize - 1)
+      if (error) throw error
+      const rows = data || []
+      let sawOlderNotice = false
+      for (const row of rows) {
+        const current = groups.get(row.kind)
+        if (current) {
+          current.recipientCount += 1
+          continue
+        }
+        if (groups.size >= 20) {
+          sawOlderNotice = true
+          continue
+        }
+        const parts = noticeParts(row.kind)
+        groups.set(row.kind, {
+          id: parts.id,
+          created_at: row.created_at,
+          message: parts.message,
+          recipientCount: 1,
+        })
+      }
+      if (rows.length < pageSize || sawOlderNotice) break
+      from += rows.length
+    }
+
+    return json({ notices: [...groups.values()] })
   } catch (error) {
     return json({ error: errorMessage(error) }, 500)
   }

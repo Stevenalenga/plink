@@ -78,6 +78,7 @@ export async function handleAdminUsersGet(request: Request): Promise<Response> {
       return {
         id: user.id,
         email: profile?.email || user.email || null,
+        contact: user.phone || (typeof user.user_metadata?.phone === 'string' ? user.user_metadata.phone : null),
         name: !isPlaceholderName(profile?.name, user.email)
           ? profile?.name
           : personName(user.user_metadata, user.email),

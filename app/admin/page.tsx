@@ -22,11 +22,14 @@ type AdminUser = {
   id: string
   name: string | null
   email: string | null
+  contact: string | null
   created_at: string
   last_sign_in_at: string | null
   banned_until: string | null
   role: string | null
 }
+
+const PEOPLE_PAGE_SIZE = 20
 
 type LocationRow = {
   id: string
@@ -67,7 +70,7 @@ type NoticeRow = {
   id: string
   created_at: string
   message: string
-  users: Owner
+  recipientCount: number
 }
 
 type ReportRow = {
@@ -137,6 +140,7 @@ export default function AdminPage() {
   const [editEmail, setEditEmail] = useState("")
   const [busyId, setBusyId] = useState<string | null>(null)
   const [userQuery, setUserQuery] = useState("")
+  const [userPage, setUserPage] = useState(0)
   const [locationQuery, setLocationQuery] = useState("")
   const [adQuery, setAdQuery] = useState("")
   const [notice, setNotice] = useState("")
@@ -201,8 +205,15 @@ export default function AdminPage() {
   const filteredUsers = useMemo(() => {
     const query = userQuery.trim().toLowerCase()
     if (!query) return profiles
-    return profiles.filter((profile) => `${profile.name || ""} ${profile.email || ""}`.toLowerCase().includes(query))
+    return profiles.filter((profile) =>
+      `${profile.name || ""} ${profile.email || ""} ${profile.contact || ""}`.toLowerCase().includes(query)
+    )
   }, [profiles, userQuery])
+  const userPageCount = Math.max(1, Math.ceil(filteredUsers.length / PEOPLE_PAGE_SIZE))
+  const currentUserPage = Math.min(userPage, userPageCount - 1)
+  const visibleUsers = filteredUsers.slice(currentUserPage * PEOPLE_PAGE_SIZE, currentUserPage * PEOPLE_PAGE_SIZE + PEOPLE_PAGE_SIZE)
+  const userRangeStart = filteredUsers.length === 0 ? 0 : currentUserPage * PEOPLE_PAGE_SIZE + 1
+  const userRangeEnd = Math.min(filteredUsers.length, (currentUserPage + 1) * PEOPLE_PAGE_SIZE)
 
   const filteredLocations = useMemo(() => {
     const query = locationQuery.trim().toLowerCase()
@@ -403,14 +414,26 @@ export default function AdminPage() {
                 <CardDescription>
                   Correct a name or email when someone asks. Revoke sessions after a security concern. Suspend an account that breaks the terms. Delete an account when someone asks for their data to be removed.
                 </CardDescription>
-                <Input value={userQuery} onChange={(event) => setUserQuery(event.target.value)} placeholder="Search name or email" />
+                <div className="space-y-2">
+                  <Label htmlFor="people-search">Search</Label>
+                  <Input
+                    id="people-search"
+                    value={userQuery}
+                    onChange={(event) => {
+                      setUserQuery(event.target.value)
+                      setUserPage(0)
+                    }}
+                    placeholder="Search by name, email, or contact"
+                  />
+                </div>
               </CardHeader>
-              <CardContent className="px-6 pb-6">
+              <CardContent className="space-y-4 px-6 pb-6">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead className="px-4">Name</TableHead>
                       <TableHead className="px-4">Email</TableHead>
+                      <TableHead className="px-4">Contact</TableHead>
                       <TableHead className="px-4">Role</TableHead>
                       <TableHead className="px-4">Status</TableHead>
                       <TableHead className="px-4">Last sign-in</TableHead>
@@ -418,11 +441,11 @@ export default function AdminPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredUsers.length === 0 ? (
+                    {visibleUsers.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={6} className="px-4 text-muted-foreground">No matching people.</TableCell>
+                        <TableCell colSpan={7} className="px-4 text-muted-foreground">No matching people.</TableCell>
                       </TableRow>
-                    ) : filteredUsers.map((profile) => {
+                    ) : visibleUsers.map((profile) => {
                       const isSelf = profile.id === user?.id
                       const busy = busyId === profile.id
                       const suspended = isSuspended(profile.banned_until)
@@ -430,6 +453,7 @@ export default function AdminPage() {
                         <TableRow key={profile.id}>
                           <TableCell className="px-4 py-4">{profile.name || "—"}</TableCell>
                           <TableCell className="px-4 py-4">{profile.email || "—"}</TableCell>
+                          <TableCell className="px-4 py-4">{profile.contact || "—"}</TableCell>
                           <TableCell className="px-4 py-4">{profile.role || "user"}</TableCell>
                           <TableCell className="px-4 py-4">{suspended ? "Suspended" : "Active"}</TableCell>
                           <TableCell className="px-4 py-4">{formatWhen(profile.last_sign_in_at)}</TableCell>
@@ -482,6 +506,19 @@ export default function AdminPage() {
                     })}
                   </TableBody>
                 </Table>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">
+                    Showing {userRangeStart}–{userRangeEnd} of {filteredUsers.length}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" disabled={currentUserPage === 0} onClick={() => setUserPage((page) => Math.max(0, page - 1))}>
+                      Previous
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={currentUserPage + 1 >= userPageCount} onClick={() => setUserPage((page) => page + 1)}>
+                      Next
+                    </Button>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
@@ -731,7 +768,7 @@ export default function AdminPage() {
               <Card>
                 <CardHeader className="space-y-3 p-6">
                   <CardTitle>Recent notices</CardTitle>
-                  <CardDescription>The latest messages sent from this screen.</CardDescription>
+                  <CardDescription>Each message is shown once, with how many people received it.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4 px-6 pb-6">
                   {notices.length === 0 ? (
@@ -740,7 +777,7 @@ export default function AdminPage() {
                     <div key={item.id} className="space-y-1 border-b pb-4 last:border-0">
                       <p className="text-sm">{item.message}</p>
                       <p className="text-xs text-muted-foreground">
-                        {ownerLabel(item.users)} · {formatWhen(item.created_at)}
+                        Sent to {item.recipientCount} {item.recipientCount === 1 ? "person" : "people"} · {formatWhen(item.created_at)}
                       </p>
                     </div>
                   ))}
