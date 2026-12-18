@@ -8,6 +8,7 @@ import { ErrorReporter } from "@/components/error-reporter"
 import { Toaster } from "@/components/ui/toaster"
 import { SiteFooter } from "@/components/site-footer"
 import { AppFrame } from "@/components/app-frame"
+import { ChatWidget } from "@/components/chat-widget"
 import { NEXT_PUBLIC_GOOGLE_MAPS_API_KEY } from "@/app/env"
 
 const inter = Inter({ subsets: ["latin"] })
@@ -40,6 +41,7 @@ export default function RootLayout({
             </AppFrame>
             <ErrorReporter />
             <Toaster />
+            <ChatWidget />
           </UserProvider>
         </ThemeProvider>
       </body>
