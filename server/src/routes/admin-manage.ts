@@ -111,7 +111,7 @@ export async function handleAdminNoticesGet(request: Request): Promise<Response>
     if (gate instanceof Response) return gate
     const { data, error } = await gate.admin
       .from('notifications')
-      .select('id, user_id, kind, created_at, users (name, email)')
+      .select('id, user_id, kind, created_at, users!notifications_user_id_fkey (name, email)')
       .like('kind', 'admin_notice:%')
       .order('created_at', { ascending: false })
       .limit(40)
